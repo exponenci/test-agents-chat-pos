@@ -1,0 +1,26 @@
+openapi: 3.0.0
+info:
+  title: agents-chat-pos-telegram
+  version: 1.0.0
+paths:
+  /telegram/{path+}:
+    post:
+      summary: Forward Telegram webhooks to the POS Gateway
+      parameters:
+        - name: path
+          in: path
+          required: false
+          schema:
+            type: string
+      x-yc-apigateway-integration:
+        type: http
+        # Replace only this origin. Keep /telegram/{path} intact.
+        url: https://REPLACE_WITH_PUBLIC_OR_PRIVATE_GATEWAY_ORIGIN/telegram/{path}
+        method: POST
+        headers:
+          '*': '*'
+        query:
+          '*': '*'
+        timeouts:
+          connect: 2
+          read: 15

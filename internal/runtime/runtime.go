@@ -2,11 +2,14 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 
 	"github.com/sigaziev/agents-chat-pos/internal/artifact"
 	"github.com/sigaziev/agents-chat-pos/internal/mcp"
+	"github.com/sigaziev/agents-chat-pos/internal/persona"
 	"github.com/sigaziev/agents-chat-pos/internal/workflow"
 )
 
@@ -153,9 +156,28 @@ func (CapabilityActor) Invoke(ctx context.Context, in InvocationContext) (Result
 	if !in.Capabilities.Has(in.Invocation.Capability) {
 		return Result{CapabilityGap: in.Invocation.Capability}, nil
 	}
+	arguments := capabilityArguments(in.Invocation)
+	if in.Invocation.Capability == "message.send" {
+		for index := len(in.Invocation.ArtifactIDs) - 1; index >= 0; index-- {
+			_, content, getErr := in.Artifacts.Get(in.Invocation.WorkspaceID, in.Invocation.ArtifactIDs[index])
+			if getErr != nil {
+				continue
+			}
+			var source map[string]any
+			if json.Unmarshal(content, &source) == nil {
+				if message, ok := source["message"].(string); ok && message != "" {
+					var values map[string]any
+					_ = json.Unmarshal(arguments, &values)
+					values["message"] = message
+					arguments, _ = json.Marshal(values)
+					break
+				}
+			}
+		}
+	}
 	result, err := in.Capabilities.Call(ctx, mcp.Call{
 		Capability: in.Invocation.Capability, Tool: in.Invocation.Capability,
-		Arguments: in.Invocation.Input, IdempotencyKey: in.Invocation.IdempotencyKey,
+		Arguments: arguments, IdempotencyKey: in.Invocation.IdempotencyKey,
 	})
 	if err != nil {
 		return Result{}, err
@@ -166,4 +188,81 @@ func (CapabilityActor) Invoke(ctx context.Context, in InvocationContext) (Result
 		return Result{}, err
 	}
 	return Result{ArtifactIDs: []string{artifact.ID}, Output: result.Content}, nil
+}
+
+func capabilityArguments(invocation workflow.InvocationRequest) []byte {
+	values := map[string]any{}
+	if len(invocation.Input) > 0 {
+		_ = json.Unmarshal(invocation.Input, &values)
+	}
+	values["workspace_id"] = invocation.WorkspaceID
+	values["run_id"] = invocation.RunID
+	values["step_id"] = invocation.StepID
+	values["actor_id"] = invocation.ActorID
+	encoded, err := json.Marshal(values)
+	if err != nil {
+		return invocation.Input
+	}
+	return encoded
+}
+
+// PersonaActor retains the capability sandbox while attributing user-facing
+// output to a durable persona specification.
+type PersonaActor struct{ Spec persona.Spec }
+
+func (a PersonaActor) Invoke(ctx context.Context, in InvocationContext) (Result, error) {
+	result, err := (CapabilityActor{}).Invoke(ctx, in)
+	if err != nil || result.CapabilityGap != "" {
+		return result, err
+	}
+	if in.Invocation.Capability != "assistant.respond" {
+		return result, nil
+	}
+	objective := string(in.Invocation.Input)
+	task := ""
+	var input map[string]any
+	if json.Unmarshal(in.Invocation.Input, &input) == nil {
+		for _, key := range []string{"objective", "goal", "task"} {
+			if value, ok := input[key].(string); ok && value != "" {
+				objective = value
+				break
+			}
+		}
+		if value, ok := input["task"].(string); ok {
+			task = value
+		}
+	}
+	message := ""
+	if strings.Contains(strings.ToLower(task), "synthes") {
+		var opinions []string
+		for _, artifactID := range in.Invocation.ArtifactIDs {
+			_, content, getErr := in.Artifacts.Get(in.Invocation.WorkspaceID, artifactID)
+			if getErr != nil {
+				continue
+			}
+			var opinion map[string]any
+			if json.Unmarshal(content, &opinion) == nil {
+				if text, ok := opinion["message"].(string); ok && text != "" {
+					opinions = append(opinions, text)
+				}
+			}
+		}
+		message = a.Spec.Name + " — синтез мнений"
+		if len(opinions) > 0 {
+			message += ":\n- " + strings.Join(opinions, "\n- ")
+		}
+	} else {
+		message = a.Spec.Name + " — независимое мнение с позиции «" + a.Spec.Role + "»"
+		if objective != "" {
+			message += " по задаче: " + objective
+		}
+	}
+	wrapped, _ := json.Marshal(map[string]any{"actor_id": in.Invocation.ActorID, "name": a.Spec.Name, "role": a.Spec.Role, "message": message, "capability_output": json.RawMessage(result.Output)})
+	artifact, storeErr := in.Artifacts.Put(in.Invocation.WorkspaceID, in.Invocation.RunID, in.Invocation.StepID, in.Invocation.ActorID, "actor.opinion", "application/json", wrapped)
+	if storeErr != nil {
+		return Result{}, storeErr
+	}
+	result.ArtifactIDs = []string{artifact.ID}
+	result.Output = wrapped
+	return result, nil
 }

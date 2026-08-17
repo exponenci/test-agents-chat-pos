@@ -67,6 +67,7 @@ message Run {
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp updated_at = 10;
   string blocked_on_run_id = 11;
+  pos.common.v1.ConversationRef conversation = 12;
 }
 message StepAttempt {
   string id = 1; string run_id = 2; string step_id = 3; uint32 attempt_number = 4;
@@ -88,6 +89,7 @@ message PlanPatch {
 message StartRunRequest {
   string workspace_id = 1; string goal = 2; google.protobuf.Any initial_context = 3;
   string actor_id = 4; string idempotency_key = 5;
+  pos.common.v1.ConversationRef conversation = 6;
 }
 message StartRunResponse { Run run = 1; }
 message CancelRunRequest { string workspace_id = 1; string run_id = 2; string reason = 3; }
@@ -122,4 +124,3 @@ service PlannerService {
   rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse);
   rpc Replan(ReplanRequest) returns (ReplanResponse);
 }
-

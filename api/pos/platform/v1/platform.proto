@@ -6,13 +6,26 @@ import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "pos/common/v1/common.proto";
 
-message TransportIdentity { string provider = 1; string external_user_id = 2; string external_chat_id = 3; }
+message TransportIdentity {
+  string provider = 1;
+  string external_user_id = 2;
+  string external_chat_id = 3;
+  string provider_account_id = 4;
+  string external_thread_id = 5;
+  string conversation_mode = 6;
+}
 message InboundMessage {
   string external_message_id = 1; TransportIdentity identity = 2; string text = 3;
   repeated string attachment_refs = 4; string reply_to_external_message_id = 5;
 }
 message IngestMessageRequest { InboundMessage message = 1; }
-message IngestMessageResponse { string delivery_id = 1; string run_id = 2; bool duplicate = 3; }
+message IngestMessageResponse {
+  string delivery_id = 1;
+  string run_id = 2;
+  bool duplicate = 3;
+  string actor_id = 4;
+  string provider_account_id = 5;
+}
 message SendMessageRequest { string workspace_id = 1; TransportIdentity identity = 2; string text = 3; repeated string artifact_ids = 4; string idempotency_key = 5; }
 message SendMessageResponse { string delivery_id = 1; string status = 2; }
 service GatewayCommandService {

@@ -20,6 +20,7 @@ When the RFC and implementation differ, do not silently claim the RFC ambition i
 - JetStream delivery is at least once. Every command, invocation, and external action must be idempotent in its workspace scope.
 - A worker that has lost its PostgreSQL lease must not commit a result.
 - Actors may request registered capabilities only through MCP. They must not receive raw database, broker, or provider credentials.
+- User-visible provider accounts are first-class identities. A Telegram bot route maps one bot account to one durable actor; never collapse all personas into a provider-wide singleton.
 - Policy evaluation is deterministic and fails closed. A deny wins; R4 actions require an approval bound to the exact normalized action digest.
 - Every domain lookup and uniqueness constraint that can cross tenants must include `workspace_id`.
 - Large outputs belong in object storage; domain records carry artifact references and SHA-256 metadata.
@@ -27,17 +28,21 @@ When the RFC and implementation differ, do not silently claim the RFC ambition i
 
 ## Repository Layout
 
-- `cmd/core/` — in-memory ConnectRPC workflow slice used for local development.
+- `cmd/core/` — ConnectRPC workflow control plane; `POS_CORE_MODE=durable` selects PostgreSQL.
+- `cmd/bootstrap/` — idempotent local workspace/persona bootstrap against migrated PostgreSQL.
 - `cmd/gateway/` — Telegram webhook adapter and workflow client.
-- `cmd/runtime/` — PostgreSQL outbox and scheduler loops plus dependency health.
-- `cmd/worker/` — worker process boundary; execution wiring is not implemented yet.
+- `cmd/runtime/` — PostgreSQL outbox and lease-based proactive-schedule dispatcher.
+- `cmd/worker/` — durable invocation claims, persona/model execution, memory, MCP routing, artifacts, callbacks, and health.
+- `cmd/telegram-admin/` — verifies Telegram bot identities and registers their HTTPS webhooks.
 - `cmd/mcp/` — stateless MCP test server.
+- `cmd/integrations/` — token-free reference MCP contracts for Calendar, Gmail, browser/shopping, booking, and broker sandbox capabilities.
 - `cmd/demo/` — token-free executable end-to-end scenario.
 - `internal/` — private packages organized by bounded context; see `docs/architecture.md` for the package map.
 - `api/` — versioned Protobuf schemas.
 - `gen/go/` — committed generated Protobuf and ConnectRPC Go bindings.
 - `migrations/` — ordered PostgreSQL up/down migrations.
-- `deploy/compose/` — local PostgreSQL, NATS JetStream, and MinIO dependencies.
+- `deploy/compose/` — complete token-free local stack, including every POS process and its dependencies.
+- `deploy/yandex-cloud/` — API Gateway webhook-edge template and Yandex Cloud deployment notes.
 - `test/integration/` — tests requiring real infrastructure and the `integration` build tag.
 - `docs/` — architecture, development, operations, and ADR documentation.
 
@@ -53,8 +58,11 @@ Keep these commands working:
 - `make integration` — run real PostgreSQL/JetStream tests when `POS_TEST_*` variables are set.
 - `make vet` — run Go static checks.
 - `make demo` — execute the in-memory morning-routine scenario.
-- `make compose-up` / `make compose-down` — manage local dependencies.
-- `make migrate` — apply the initial schema to `POS_DATABASE_URL`; intended for a fresh database.
+- `make bootstrap` — create/update the configured workspace and persona actor bindings.
+- `make compose-up` / `make compose-down` — build and manage the complete local stack.
+- `make smoke` — send a routine request through the dev multi-bot Gateway and wait for its outbound result.
+- `make migrate` — apply all ordered schemas to `POS_DATABASE_URL`; intended for a fresh database.
+- `make telegram-webhooks` — verify and register all configured Telegram bot webhooks.
 
 Before handing off a code change, normally run `buf lint`, `go test ./...`, `go vet ./...`, and `git diff --check`. Run `go test -race ./...` for concurrency-sensitive changes and integration tests for PostgreSQL, leases, outbox, or JetStream behavior.
 
@@ -91,6 +99,8 @@ Use `//go:build integration` only for tests that require external infrastructure
 ## Configuration and Secrets
 
 `.env.example` lists configuration names and deliberately contains no real credentials. Never commit tokens, authorization codes, webhook secrets, provider credentials, or secret-manager values. Store only an opaque `credential_ref` in POS persistence. Never place secrets in Protobuf messages, prompts, logs, artifacts, capability metadata, or approval payloads.
+
+`POS_DEV_GATEWAY_ENABLED=true` and `POS_INTEGRATIONS_MODE=mock` are local-only. Mock provider responses must remain explicitly labelled and must never claim that a real email, booking, checkout, calendar mutation, or trade happened. Cloud deployments must disable the dev Gateway endpoints.
 
 ## Documentation Expectations
 

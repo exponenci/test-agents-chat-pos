@@ -25,6 +25,7 @@ type Coordinator struct {
 		Consume(token, actorID, toolName, argsHash string, risk uint8) error
 	}
 	approvalNotifier func(workspaceID, runID, stepID, token, argsHash string)
+	notifier         func(Notification)
 }
 
 func NewCoordinator(repository Repository, capabilities *capability.Registry, policyEngine *policy.Engine) *Coordinator {
@@ -41,8 +42,13 @@ func (c *Coordinator) SetApprovalAuthorizer(authorizer interface {
 func (c *Coordinator) SetApprovalNotifier(notifier func(workspaceID, runID, stepID, token, argsHash string)) {
 	c.approvalNotifier = notifier
 }
+func (c *Coordinator) SetNotifier(notifier func(Notification)) { c.notifier = notifier }
 
 func (c *Coordinator) StartRun(workspaceID, goal, createdBy, idempotencyKey string, plan Plan) (*Run, bool, error) {
+	return c.StartRunWithOptions(workspaceID, goal, createdBy, idempotencyKey, plan, StartOptions{})
+}
+
+func (c *Coordinator) StartRunWithOptions(workspaceID, goal, createdBy, idempotencyKey string, plan Plan, options StartOptions) (*Run, bool, error) {
 	if workspaceID == "" || goal == "" || createdBy == "" || idempotencyKey == "" {
 		return nil, false, errors.New("workspace, goal, creator and idempotency key are required")
 	}
@@ -57,7 +63,7 @@ func (c *Coordinator) StartRun(workspaceID, goal, createdBy, idempotencyKey stri
 		ID: runID, WorkspaceID: workspaceID, Goal: goal, Status: RunRunning,
 		PlanVersion: max(plan.Version, 1), Steps: make(map[string]*Step), CreatedBy: createdBy,
 		IdempotencyKey: idempotencyKey, Version: 1, CreatedAt: now, UpdatedAt: now,
-		Metadata: make(map[string]string),
+		Metadata: ensureMap(options.Metadata), Conversation: options.Conversation,
 	}
 	for _, planned := range plan.Steps {
 		retry := planned.Retry
@@ -84,6 +90,21 @@ func (c *Coordinator) StartRun(workspaceID, goal, createdBy, idempotencyKey stri
 		return nil, false, err
 	}
 	updated, err := c.repository.Get(workspaceID, runID)
+	if err == nil && (updated.Status == RunBlocked || updated.Status == RunFailed) {
+		notification := Notification{Run: updated}
+		if updated.Status == RunBlocked {
+			notification.Kind, notification.ErrorCode, notification.ErrorMessage = NotificationRunBlocked, "CAPABILITY_NOT_FOUND", updated.Metadata["capability_gap"]
+		} else {
+			notification.Kind, notification.ErrorCode, notification.ErrorMessage = NotificationRunFailed, "POLICY_DENIED", "policy denied the planned action"
+		}
+		for _, step := range updated.Steps {
+			if step.Status == StepBlocked || step.Status == StepFailed {
+				notification.StepID, notification.ActorID = step.ID, step.ActorID
+				break
+			}
+		}
+		c.emit(notification)
+	}
 	return updated, false, err
 }
 
@@ -105,13 +126,17 @@ func (c *Coordinator) progress(run *Run) error {
 			continue
 		}
 		if step.RequiredCapability != "" {
-			if _, ok := c.capabilities.Get(step.RequiredCapability); !ok {
+			registered, ok := c.capabilities.Get(step.RequiredCapability)
+			if !ok {
 				step.Status = StepBlocked
 				run.Status = RunBlocked
 				run.Metadata = ensureMap(run.Metadata)
 				run.Metadata["capability_gap"] = step.RequiredCapability
 				changed = true
 				continue
+			}
+			if registered.RiskLevel > step.RiskLevel {
+				step.RiskLevel = registered.RiskLevel
 			}
 		}
 		decision := c.policy.Evaluate(policy.Facts{
@@ -255,7 +280,29 @@ func (c *Coordinator) HandleInvocationResult(result InvocationResult) error {
 	if err := c.repository.Update(run, expected); err != nil {
 		return err
 	}
-	return c.progress(run)
+	progressErr := c.progress(run)
+	if progressErr != nil {
+		return progressErr
+	}
+	current, err := c.repository.Get(run.WorkspaceID, run.ID)
+	if err != nil {
+		return err
+	}
+	notification := Notification{Run: current, StepID: step.ID, ActorID: step.ActorID, Output: append([]byte(nil), result.Output...), ErrorCode: attempt.ErrorCode, ErrorMessage: attempt.ErrorMessage, Attempt: attempt.AttemptNumber}
+	switch {
+	case attempt.Status == "failed_retryable":
+		notification.Kind = NotificationRetrying
+	case current.Status == RunSucceeded:
+		notification.Kind = NotificationRunSucceeded
+	case current.Status == RunFailed:
+		notification.Kind = NotificationRunFailed
+	case current.Status == RunBlocked:
+		notification.Kind = NotificationRunBlocked
+	default:
+		notification.Kind = NotificationStepSucceeded
+	}
+	c.emit(notification)
+	return nil
 }
 
 func (c *Coordinator) ApproveStep(workspaceID, runID, stepID, normalizedArgsHash string) error {
@@ -357,6 +404,26 @@ func (c *Coordinator) Recover() error {
 	return nil
 }
 
+// RecoverDurable leaves running steps attached to their durable invocation;
+// the invocation lease, not a core-process restart, decides when work is safe
+// to reclaim. Pending steps are progressed normally.
+func (c *Coordinator) RecoverDurable() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	runs, err := c.repository.ListActive()
+	if err != nil {
+		return err
+	}
+	for _, run := range runs {
+		if run.Status == RunRunning {
+			if err := c.progress(run); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (c *Coordinator) CancelRun(workspaceID, runID string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -379,7 +446,11 @@ func (c *Coordinator) CancelRun(workspaceID, runID string) error {
 	run.Status = RunCanceled
 	run.Version++
 	run.UpdatedAt = c.now().UTC()
-	return c.repository.Update(run, expected)
+	err = c.repository.Update(run, expected)
+	if err == nil {
+		c.emit(Notification{Kind: NotificationRunCanceled, Run: cloneRun(run)})
+	}
+	return err
 }
 
 func (c *Coordinator) ResumeRun(workspaceID, runID string) error {
@@ -494,10 +565,21 @@ func latestAttempt(step *Step) *StepAttempt {
 	return step.Attempts[len(step.Attempts)-1]
 }
 func ensureMap(values map[string]string) map[string]string {
-	if values == nil {
-		return make(map[string]string)
+	result := make(map[string]string, len(values))
+	for key, value := range values {
+		result[key] = value
 	}
-	return values
+	return result
+}
+
+func (c *Coordinator) emit(notification Notification) {
+	if c.notifier == nil || notification.Run == nil || notification.Run.Conversation.ProviderAccountID == "" {
+		return
+	}
+	notification.Run = cloneRun(notification.Run)
+	// The notifier must return quickly. Calling it in transition order lets the
+	// composition enqueue messages without a synthesis overtaking opinions.
+	c.notifier(notification)
 }
 func max(a, b uint64) uint64 {
 	if a > b {

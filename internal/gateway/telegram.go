@@ -24,6 +24,16 @@ func (t TelegramTransport) Send(ctx context.Context, identity Identity, text str
 		client = http.DefaultClient
 	}
 	payload, _ := json.Marshal(map[string]any{"chat_id": identity.ExternalChatID, "text": text})
+	var body map[string]any
+	_ = json.Unmarshal(payload, &body)
+	if identity.ExternalThreadID != "" {
+		threadID, err := strconv.ParseInt(identity.ExternalThreadID, 10, 64)
+		if err != nil {
+			return "", errors.New("invalid Telegram thread ID")
+		}
+		body["message_thread_id"] = threadID
+	}
+	payload, _ = json.Marshal(body)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.telegram.org/bot"+t.Token+"/sendMessage", bytes.NewReader(payload))
 	if err != nil {
 		return "", err
@@ -52,8 +62,10 @@ func (t TelegramTransport) Send(ctx context.Context, identity Identity, text str
 }
 
 type TelegramWebhook struct {
-	Service *Service
-	Secret  string
+	Service           *Service
+	ProviderAccountID string
+	Secret            string
+	Limiter           RateLimiter
 }
 
 func (h TelegramWebhook) ServeHTTP(w http.ResponseWriter, request *http.Request) {
@@ -68,13 +80,15 @@ func (h TelegramWebhook) ServeHTTP(w http.ResponseWriter, request *http.Request)
 	var update struct {
 		UpdateID int64 `json:"update_id"`
 		Message  *struct {
-			MessageID int64  `json:"message_id"`
-			Text      string `json:"text"`
-			From      struct {
+			MessageID       int64  `json:"message_id"`
+			MessageThreadID int64  `json:"message_thread_id"`
+			Text            string `json:"text"`
+			From            struct {
 				ID int64 `json:"id"`
 			} `json:"from"`
 			Chat struct {
-				ID int64 `json:"id"`
+				ID   int64  `json:"id"`
+				Type string `json:"type"`
 			} `json:"chat"`
 			ReplyTo *struct {
 				MessageID int64 `json:"message_id"`
@@ -89,7 +103,19 @@ func (h TelegramWebhook) ServeHTTP(w http.ResponseWriter, request *http.Request)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	message := InboundMessage{ExternalMessageID: strconv.FormatInt(update.Message.MessageID, 10), Identity: Identity{Provider: "telegram", ExternalUserID: strconv.FormatInt(update.Message.From.ID, 10), ExternalChatID: strconv.FormatInt(update.Message.Chat.ID, 10)}, Text: update.Message.Text}
+	if h.Limiter != nil && !h.Limiter.Allow(h.ProviderAccountID+":"+strconv.FormatInt(update.Message.Chat.ID, 10)) {
+		http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+		return
+	}
+	mode := "group"
+	if update.Message.Chat.Type == "private" {
+		mode = "private"
+	}
+	threadID := ""
+	if update.Message.MessageThreadID != 0 {
+		threadID = strconv.FormatInt(update.Message.MessageThreadID, 10)
+	}
+	message := InboundMessage{ExternalMessageID: strconv.FormatInt(update.Message.MessageID, 10), Identity: Identity{Provider: "telegram", ProviderAccountID: h.ProviderAccountID, ExternalUserID: strconv.FormatInt(update.Message.From.ID, 10), ExternalChatID: strconv.FormatInt(update.Message.Chat.ID, 10), ExternalThreadID: threadID, ConversationMode: mode}, Text: update.Message.Text}
 	if update.Message.ReplyTo != nil {
 		message.ReplyToExternalMessageID = strconv.FormatInt(update.Message.ReplyTo.MessageID, 10)
 	}

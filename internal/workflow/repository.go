@@ -90,6 +90,7 @@ func (r *MemoryRepository) List(workspaceID string) ([]*Run, error) {
 
 func cloneRun(run *Run) *Run {
 	copyRun := *run
+	copyRun.Conversation = run.Conversation
 	copyRun.Steps = make(map[string]*Step, len(run.Steps))
 	copyRun.Metadata = make(map[string]string, len(run.Metadata))
 	for key, value := range run.Metadata {

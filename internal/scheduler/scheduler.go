@@ -19,6 +19,13 @@ type Schedule struct {
 	Command                                            Command
 	Enabled                                            bool
 	NextFireAt, LastFireAt                             time.Time
+	RepeatInterval                                     time.Duration
+}
+
+type ScheduledRun struct {
+	ActorID      string            `json:"actor_id"`
+	Goal         string            `json:"goal"`
+	Conversation map[string]string `json:"conversation,omitempty"`
 }
 type Handler func(context.Context, Schedule) error
 type Scheduler struct {

@@ -1,4 +1,4 @@
-.PHONY: tools generate lint build test vet demo compose-up compose-down migrate integration
+.PHONY: tools generate lint build test vet demo bootstrap telegram-webhooks compose-up compose-down compose-logs smoke migrate integration
 
 # Install the exact Protobuf generators used by CI. Buf is installed separately.
 tools:
@@ -33,13 +33,29 @@ vet:
 demo:
 	go run ./cmd/demo
 
-# Manage development dependencies; POS services are started separately.
+# Create the configured local workspace and versioned persona/actor records.
+bootstrap:
+	go run ./cmd/bootstrap
+
+# Verify bot tokens and register every configured HTTPS webhook.
+telegram-webhooks:
+	go run ./cmd/telegram-admin
+
+# Build and start the complete token-free development stack.
 compose-up:
-	docker compose -f deploy/compose/docker-compose.yml up -d
+	docker-compose -f deploy/compose/docker-compose.yml up -d --build
 
 compose-down:
-	docker compose -f deploy/compose/docker-compose.yml down
+	docker-compose -f deploy/compose/docker-compose.yml down
+
+compose-logs:
+	docker-compose -f deploy/compose/docker-compose.yml logs -f core gateway worker runtime integrations
+
+smoke:
+	./scripts/smoke-dev.sh
 
 # Bootstrap a fresh external database. This is not an incremental migration runner.
 migrate:
 	psql "$${POS_DATABASE_URL:?POS_DATABASE_URL is required}" -v ON_ERROR_STOP=1 -f migrations/000001_init.up.sql
+	psql "$${POS_DATABASE_URL:?POS_DATABASE_URL is required}" -v ON_ERROR_STOP=1 -f migrations/000002_conversations_personas.up.sql
+	psql "$${POS_DATABASE_URL:?POS_DATABASE_URL is required}" -v ON_ERROR_STOP=1 -f migrations/000003_runtime_hardening.up.sql

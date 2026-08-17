@@ -114,8 +114,26 @@ func (s *PostgresInvocationStore) Claim(ctx context.Context, invocationID, worke
 	return claimed, nil
 }
 
-func (s *PostgresInvocationStore) Complete(ctx context.Context, invocationID, leaseToken, status string, output []byte, errorCode, errorMessage string) error {
-	command, err := s.pool.Exec(ctx, `UPDATE actor_invocations SET status=$3,result_proto=$4,error_code=NULLIF($5,''),error_message=NULLIF($6,''),lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL,version=version+1,updated_at=now() WHERE id=$1 AND lease_token=$2 AND status='running'`, invocationID, leaseToken, status, output, errorCode, errorMessage)
+func (s *PostgresInvocationStore) ClaimNext(ctx context.Context, workerID string, leaseDuration time.Duration) (ClaimedInvocation, error) {
+	var invocationID string
+	err := s.pool.QueryRow(ctx, `SELECT id::text FROM actor_invocations
+		WHERE status IN ('ready','failed_retryable') OR (status='running' AND lease_expires_at<now())
+		ORDER BY created_at LIMIT 1`).Scan(&invocationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ClaimedInvocation{}, ErrNoInvocation
+	}
+	if err != nil {
+		return ClaimedInvocation{}, err
+	}
+	return s.Claim(ctx, invocationID, workerID, leaseDuration)
+}
+
+func (s *PostgresInvocationStore) Complete(ctx context.Context, invocationID, leaseToken, status string, result workflow.InvocationResult) error {
+	artifactIDs := result.ArtifactIDs
+	if artifactIDs == nil {
+		artifactIDs = []string{}
+	}
+	command, err := s.pool.Exec(ctx, `UPDATE actor_invocations SET status=$3,result_proto=$4,result_artifact_ids=$5::uuid[],error_code=NULLIF($6,''),error_message=NULLIF($7,''),result_retryable=$8,result_unknown_effect=$9,result_capability_gap=NULLIF($10,''),lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL,version=version+1,updated_at=now() WHERE id=$1 AND lease_token=$2 AND status='running'`, invocationID, leaseToken, status, result.Output, artifactIDs, result.ErrorCode, result.ErrorMessage, result.Retryable, result.UnknownEffect, result.CapabilityGap)
 	if err != nil {
 		return err
 	}
@@ -124,6 +142,45 @@ func (s *PostgresInvocationStore) Complete(ctx context.Context, invocationID, le
 	}
 	return nil
 }
+
+func (s *PostgresInvocationStore) Renew(ctx context.Context, invocationID, leaseToken string, lease time.Duration) error {
+	if lease <= 0 {
+		lease = time.Minute
+	}
+	command, err := s.pool.Exec(ctx, `UPDATE actor_invocations SET lease_expires_at=now()+$3::interval,updated_at=now() WHERE id=$1 AND lease_token=$2 AND status='running'`, invocationID, leaseToken, lease.String())
+	if err == nil && command.RowsAffected() != 1 {
+		return errors.New("invocation renewal rejected: lease lost")
+	}
+	return err
+}
+
+func (s *PostgresInvocationStore) Undispatched(ctx context.Context, limit int) ([]workflow.InvocationResult, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id::text,run_id::text,step_id::text,result_artifact_ids::text[],result_proto,COALESCE(error_code,''),COALESCE(error_message,''),result_retryable,result_unknown_effect,COALESCE(result_capability_gap,'') FROM actor_invocations WHERE status IN ('succeeded','failed','blocked') AND result_dispatched_at IS NULL ORDER BY updated_at LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var results []workflow.InvocationResult
+	for rows.Next() {
+		var result workflow.InvocationResult
+		if err := rows.Scan(&result.InvocationID, &result.RunID, &result.StepID, &result.ArtifactIDs, &result.Output, &result.ErrorCode, &result.ErrorMessage, &result.Retryable, &result.UnknownEffect, &result.CapabilityGap); err != nil {
+			return nil, err
+		}
+		results = append(results, result)
+	}
+	return results, rows.Err()
+}
+
+func (s *PostgresInvocationStore) MarkDispatched(ctx context.Context, invocationID string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE actor_invocations SET result_dispatched_at=COALESCE(result_dispatched_at,now()),updated_at=now() WHERE id=$1`, invocationID)
+	return err
+}
+
+var ErrNoInvocation = errors.New("no claimable invocation")
+
 func shard(actorID string, count uint32) uint32 {
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte(actorID))

@@ -1,20 +1,28 @@
 # Local deployment
 
-`compose/docker-compose.yml` starts development dependencies only:
+`compose/docker-compose.yml` builds and starts the complete token-free development topology:
 
 | Service | Image | Ports | Purpose |
 |---|---|---|---|
 | PostgreSQL | `pgvector/pgvector:pg17` | `5432` | authoritative state and vector extension |
 | NATS | `nats:2.11-alpine` | `4222`, `8222` | JetStream jobs/events and monitoring |
 | MinIO | pinned MinIO release | `9000`, `9001` | S3-compatible artifact data and console |
+| Integrations | local image | `8085` | clearly labelled mock Calendar/Gmail/browser/TBank MCP contracts |
+| Core | local image | `8080` | durable Workflow control plane |
+| Gateway | local image | `8081` | five distinct dev bot routes and optional Telegram routes |
+| Runtime | local image | `8082` | outbox and proactive schedules |
+| Worker | local image | `8083` | actor invocation execution |
 
 Start it with:
 
 ```bash
 cp .env.example .env
-docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d
+make compose-up
+make smoke
 ```
 
-The current Compose file uses development credentials, single replicas, plaintext ports, and named local volumes. It does not start POS Go services and is not a production manifest. Production needs external secret injection, TLS, restricted networks, PostgreSQL backup/restore, versioned object storage, and a replicated JetStream configuration.
+The Compose stack sets `POS_DEV_GATEWAY_ENABLED=true`, so token-free requests can be posted to `/dev/messages/{bot_id}` and outbound messages inspected at `/dev/outbox`. This path uses the same trusted actor routes, workflow engine, worker, artifacts, and notifications as Telegram. It is not mounted unless explicitly enabled and must be disabled in cloud deployments.
 
-The initial migration runs automatically only for a new PostgreSQL volume. Do not delete a volume merely to apply a schema change; add and execute an ordered migration instead.
+The stack uses development credentials, single replicas, plaintext published ports, and named local volumes. It is not a production manifest. Production needs external secret injection, TLS, restricted networks, PostgreSQL backup/restore, versioned object storage, and replicated JetStream. See `yandex-cloud/` for the webhook edge template.
+
+The three current up migrations run automatically only for a new PostgreSQL volume. Do not delete a volume merely to apply a schema change; execute the new ordered migration against the existing database instead.

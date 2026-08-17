@@ -343,6 +343,90 @@ func (x *HealthCheck) GetCheckedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type ConversationRef struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Provider          string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	ProviderAccountId string                 `protobuf:"bytes,2,opt,name=provider_account_id,json=providerAccountId,proto3" json:"provider_account_id,omitempty"`
+	ExternalUserId    string                 `protobuf:"bytes,3,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
+	ExternalChatId    string                 `protobuf:"bytes,4,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
+	ExternalThreadId  string                 `protobuf:"bytes,5,opt,name=external_thread_id,json=externalThreadId,proto3" json:"external_thread_id,omitempty"`
+	Mode              string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ConversationRef) Reset() {
+	*x = ConversationRef{}
+	mi := &file_pos_common_v1_common_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationRef) ProtoMessage() {}
+
+func (x *ConversationRef) ProtoReflect() protoreflect.Message {
+	mi := &file_pos_common_v1_common_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationRef.ProtoReflect.Descriptor instead.
+func (*ConversationRef) Descriptor() ([]byte, []int) {
+	return file_pos_common_v1_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ConversationRef) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ConversationRef) GetProviderAccountId() string {
+	if x != nil {
+		return x.ProviderAccountId
+	}
+	return ""
+}
+
+func (x *ConversationRef) GetExternalUserId() string {
+	if x != nil {
+		return x.ExternalUserId
+	}
+	return ""
+}
+
+func (x *ConversationRef) GetExternalChatId() string {
+	if x != nil {
+		return x.ExternalChatId
+	}
+	return ""
+}
+
+func (x *ConversationRef) GetExternalThreadId() string {
+	if x != nil {
+		return x.ExternalThreadId
+	}
+	return ""
+}
+
+func (x *ConversationRef) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 var File_pos_common_v1_common_proto protoreflect.FileDescriptor
 
 const file_pos_common_v1_common_proto_rawDesc = "" +
@@ -369,7 +453,14 @@ const file_pos_common_v1_common_proto_rawDesc = "" +
 	"\ahealthy\x18\x02 \x01(\bR\ahealthy\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x129\n" +
 	"\n" +
-	"checked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAtB\xb9\x01\n" +
+	"checked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\xf3\x01\n" +
+	"\x0fConversationRef\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12.\n" +
+	"\x13provider_account_id\x18\x02 \x01(\tR\x11providerAccountId\x12(\n" +
+	"\x10external_user_id\x18\x03 \x01(\tR\x0eexternalUserId\x12(\n" +
+	"\x10external_chat_id\x18\x04 \x01(\tR\x0eexternalChatId\x12,\n" +
+	"\x12external_thread_id\x18\x05 \x01(\tR\x10externalThreadId\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04modeB\xb9\x01\n" +
 	"\x11com.pos.common.v1B\vCommonProtoP\x01ZAgithub.com/sigaziev/agents-chat-pos/gen/go/pos/common/v1;commonv1\xa2\x02\x03PCX\xaa\x02\rPos.Common.V1\xca\x02\rPos\\Common\\V1\xe2\x02\x19Pos\\Common\\V1\\GPBMetadata\xea\x02\x0fPos::Common::V1b\x06proto3"
 
 var (
@@ -384,7 +475,7 @@ func file_pos_common_v1_common_proto_rawDescGZIP() []byte {
 	return file_pos_common_v1_common_proto_rawDescData
 }
 
-var file_pos_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_pos_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_pos_common_v1_common_proto_goTypes = []any{
 	(*AggregateRef)(nil),          // 0: pos.common.v1.AggregateRef
 	(*ActorRef)(nil),              // 1: pos.common.v1.ActorRef
@@ -392,12 +483,13 @@ var file_pos_common_v1_common_proto_goTypes = []any{
 	(*PageResponse)(nil),          // 3: pos.common.v1.PageResponse
 	(*TypedValue)(nil),            // 4: pos.common.v1.TypedValue
 	(*HealthCheck)(nil),           // 5: pos.common.v1.HealthCheck
-	(*anypb.Any)(nil),             // 6: google.protobuf.Any
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*ConversationRef)(nil),       // 6: pos.common.v1.ConversationRef
+	(*anypb.Any)(nil),             // 7: google.protobuf.Any
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_pos_common_v1_common_proto_depIdxs = []int32{
-	6, // 0: pos.common.v1.TypedValue.value:type_name -> google.protobuf.Any
-	7, // 1: pos.common.v1.HealthCheck.checked_at:type_name -> google.protobuf.Timestamp
+	7, // 0: pos.common.v1.TypedValue.value:type_name -> google.protobuf.Any
+	8, // 1: pos.common.v1.HealthCheck.checked_at:type_name -> google.protobuf.Timestamp
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -416,7 +508,7 @@ func file_pos_common_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pos_common_v1_common_proto_rawDesc), len(file_pos_common_v1_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

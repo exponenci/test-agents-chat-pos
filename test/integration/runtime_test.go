@@ -12,8 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/sigaziev/agents-chat-pos/internal/capability"
+	"github.com/sigaziev/agents-chat-pos/internal/gateway"
 	"github.com/sigaziev/agents-chat-pos/internal/id"
 	posnats "github.com/sigaziev/agents-chat-pos/internal/nats"
+	"github.com/sigaziev/agents-chat-pos/internal/persona"
 	"github.com/sigaziev/agents-chat-pos/internal/policy"
 	"github.com/sigaziev/agents-chat-pos/internal/postgres"
 	posruntime "github.com/sigaziev/agents-chat-pos/internal/runtime"
@@ -54,10 +56,11 @@ func TestPostgresWorkflow_LeaseRecoveryAndCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := invocations.Complete(ctx, invocationID, first.LeaseToken, "succeeded", nil, "", ""); err == nil {
+	result := workflow.InvocationResult{InvocationID: invocationID, RunID: run.ID, StepID: step.ID}
+	if err := invocations.Complete(ctx, invocationID, first.LeaseToken, "succeeded", result); err == nil {
 		t.Fatal("stale worker committed after lease loss")
 	}
-	if err := invocations.Complete(ctx, invocationID, second.LeaseToken, "succeeded", nil, "", ""); err != nil {
+	if err := invocations.Complete(ctx, invocationID, second.LeaseToken, "succeeded", result); err != nil {
 		t.Fatal(err)
 	}
 	if err := coordinator.HandleInvocationResult(workflow.InvocationResult{InvocationID: invocationID, RunID: run.ID, StepID: step.ID}); err != nil {
@@ -108,6 +111,34 @@ func TestJetStream_RedeliversUnackedJob(t *testing.T) {
 	}
 }
 
+func TestPostgresConversationAndPersonas_PersistIdentity(t *testing.T) {
+	ctx := context.Background()
+	pool := testDatabase(t, ctx)
+	seedRuntime(t, ctx, pool)
+	workspaceID := "00000000000000000000000000000001"
+	resolver := gateway.NewPostgresResolver(pool, workspaceID, "telegram-user")
+	identity := gateway.Identity{Provider: "telegram", ProviderAccountID: "finance", ExternalUserID: "42", ExternalChatID: "-100", ExternalThreadID: "7", ConversationMode: "group"}
+	resolvedWorkspace, userRef, err := resolver.Resolve(ctx, identity, "finance-advisor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolvedWorkspace != workspaceID || userRef != "telegram-user" {
+		t.Fatalf("binding=%s/%s", resolvedWorkspace, userRef)
+	}
+	store := persona.NewPostgresStore(pool)
+	spec := persona.DefaultTeam()["finance-advisor"]
+	if err := store.PutSpec(spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindActor(workspaceID, "finance-advisor", spec.ID, spec.Version); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := store.GetActor(workspaceID, "finance-advisor")
+	if err != nil || actor.Spec.Role != "finance" {
+		t.Fatalf("actor=%#v err=%v", actor, err)
+	}
+}
+
 func testDatabase(t *testing.T, ctx context.Context) *pgxpool.Pool {
 	t.Helper()
 	databaseURL := os.Getenv("POS_TEST_DATABASE_URL")
@@ -124,16 +155,35 @@ func testDatabase(t *testing.T, ctx context.Context) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	if !initialized {
-		migrationPath := filepath.Join("..", "..", "migrations", "000001_init.up.sql")
-		migration, err := os.ReadFile(migrationPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := pool.Exec(ctx, string(migration)); err != nil {
-			t.Fatal(err)
-		}
+		applyMigration(t, ctx, pool, "000001_init.up.sql")
+	}
+	var conversationsInitialized bool
+	if err := pool.QueryRow(ctx, "SELECT to_regclass('public.conversation_bindings') IS NOT NULL").Scan(&conversationsInitialized); err != nil {
+		t.Fatal(err)
+	}
+	if !conversationsInitialized {
+		applyMigration(t, ctx, pool, "000002_conversations_personas.up.sql")
+	}
+	var hardened bool
+	if err := pool.QueryRow(ctx, "SELECT to_regclass('public.gateway_deliveries') IS NOT NULL").Scan(&hardened); err != nil {
+		t.Fatal(err)
+	}
+	if !hardened {
+		applyMigration(t, ctx, pool, "000003_runtime_hardening.up.sql")
 	}
 	return pool
+}
+
+func applyMigration(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) {
+	t.Helper()
+	migrationPath := filepath.Join("..", "..", "migrations", name)
+	migration, err := os.ReadFile(migrationPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, string(migration)); err != nil {
+		t.Fatal(err)
+	}
 }
 func seedRuntime(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 	t.Helper()

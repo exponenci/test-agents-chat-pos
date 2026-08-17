@@ -43,9 +43,20 @@ func NewS3Store(ctx context.Context, pool *pgxpool.Pool, config S3Config) (*S3St
 	if err != nil {
 		return nil, err
 	}
-	exists, err := client.BucketExists(ctx, config.Bucket)
+	var exists bool
+	for attempt := 0; attempt < 30; attempt++ {
+		exists, err = client.BucketExists(ctx, config.Bucket)
+		if err == nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("wait for S3 endpoint: %w", err)
 	}
 	if !exists {
 		if err := client.MakeBucket(ctx, config.Bucket, minio.MakeBucketOptions{Region: config.Region}); err != nil {

@@ -4,7 +4,7 @@
 
 - Go 1.25 or newer.
 - Buf CLI.
-- Docker with Compose for PostgreSQL, NATS JetStream, and MinIO integration work.
+- Docker Compose for the complete durable local stack.
 - `psql` when applying the migration through `make migrate`.
 
 Install the pinned Go code-generation plugins with `make tools`. Ensure the Go bin directory is on `PATH` before running `make generate`.
@@ -27,10 +27,11 @@ git diff --check
 
 ```bash
 cp .env.example .env
-docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d
+make compose-up
+make smoke
 ```
 
-Compose exposes PostgreSQL on `5432`, NATS on `4222` (monitoring on `8222`), and MinIO on `9000` (console on `9001`). The initial SQL migration is mounted into PostgreSQL and runs only when its volume is first created.
+Compose exposes PostgreSQL on `5432`, NATS on `4222` (monitoring on `8222`), MinIO on `9000` (console on `9001`), application health ports `8080`–`8083`, and reference integrations on `8085`. The initial SQL migrations run only when the PostgreSQL volume is first created; bootstrap then creates the Moscow-timezone workspace and five persona bindings.
 
 To apply the initial schema to another fresh database:
 
@@ -39,6 +40,19 @@ POS_DATABASE_URL='postgres://...' make migrate
 ```
 
 The repository does not yet contain a migration runner or schema-version table. Do not use `make migrate` as an upgrade mechanism for an already initialized database.
+
+For a fresh database, `make migrate` applies `000001`, `000002`, and `000003`. Then run `make bootstrap` to create the configured workspace and versioned persona/actor records. For an existing database, apply only its missing migrations in order before bootstrapping.
+
+The default stack requires no provider or model tokens. Its dev Gateway exposes five separate bot accounts (`chief`, `finance`, `routine`, `therapist`, `developer`) over HTTP, while the integration MCP server returns explicit mock results. Model settings are optional; without them deterministic personas and planners still exercise the complete durable path.
+
+Example request:
+
+```bash
+curl -X POST http://localhost:8081/dev/messages/finance \
+  -H 'Content-Type: application/json' \
+  --data '{"message_id":"example-1","chat_id":"local","mode":"private","text":"Покажи котировки акций"}'
+curl http://localhost:8081/dev/outbox
+```
 
 ## Test layers
 
@@ -80,6 +94,12 @@ Add the next ordered `NNNNNN_description.up.sql` and matching `.down.sql`. Do no
 5. Return large results as artifacts rather than embedding them in events or prompts.
 6. Test policy denial/approval, retry classification, duplicate execution, and unknown external state.
 
+Remote bindings use `POS_MCP_BINDINGS_JSON`. Put an environment-variable name in `token_env`, not a token value. Core reads only capability metadata for planning and policy; workers resolve the named credential and execute the remote MCP call.
+
 ## Adding a service
 
 Put executable composition in `cmd/<service>/` and reusable behavior in the relevant `internal/<domain>/` package. Expose `/healthz`; expose dependency-aware readiness for durable services. Handle `SIGINT`/`SIGTERM` with a bounded shutdown. Document its address, required environment variables, dependencies, and recovery behavior.
+
+## Adding a Telegram persona
+
+Add its stable ID to `POS_TELEGRAM_BOT_IDS`, map it to an actor with `POS_TELEGRAM_BOT_<ID>_ACTOR_ID`, and add that actor to `POS_ACTOR_IDS`. Supply an independent token and webhook secret through the corresponding `TELEGRAM_BOT_<ID>_*` variables. No code change is required. See [`telegram.md`](telegram.md) for naming and webhook rules.

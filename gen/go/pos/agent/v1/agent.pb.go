@@ -11,6 +11,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	anypb "google.golang.org/protobuf/types/known/anypb"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -33,6 +34,12 @@ type AgentSpec struct {
 	CapabilityIds          []string               `protobuf:"bytes,5,rep,name=capability_ids,json=capabilityIds,proto3" json:"capability_ids,omitempty"`
 	MaxParallelInvocations uint32                 `protobuf:"varint,6,opt,name=max_parallel_invocations,json=maxParallelInvocations,proto3" json:"max_parallel_invocations,omitempty"`
 	SerializeByActor       bool                   `protobuf:"varint,7,opt,name=serialize_by_actor,json=serializeByActor,proto3" json:"serialize_by_actor,omitempty"`
+	Role                   string                 `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
+	Tone                   string                 `protobuf:"bytes,9,opt,name=tone,proto3" json:"tone,omitempty"`
+	ModelConfig            *structpb.Struct       `protobuf:"bytes,10,opt,name=model_config,json=modelConfig,proto3" json:"model_config,omitempty"`
+	MemoryPolicy           *structpb.Struct       `protobuf:"bytes,11,opt,name=memory_policy,json=memoryPolicy,proto3" json:"memory_policy,omitempty"`
+	RiskPolicy             *structpb.Struct       `protobuf:"bytes,12,opt,name=risk_policy,json=riskPolicy,proto3" json:"risk_policy,omitempty"`
+	Metadata               *structpb.Struct       `protobuf:"bytes,13,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -114,6 +121,48 @@ func (x *AgentSpec) GetSerializeByActor() bool {
 		return x.SerializeByActor
 	}
 	return false
+}
+
+func (x *AgentSpec) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *AgentSpec) GetTone() string {
+	if x != nil {
+		return x.Tone
+	}
+	return ""
+}
+
+func (x *AgentSpec) GetModelConfig() *structpb.Struct {
+	if x != nil {
+		return x.ModelConfig
+	}
+	return nil
+}
+
+func (x *AgentSpec) GetMemoryPolicy() *structpb.Struct {
+	if x != nil {
+		return x.MemoryPolicy
+	}
+	return nil
+}
+
+func (x *AgentSpec) GetRiskPolicy() *structpb.Struct {
+	if x != nil {
+		return x.RiskPolicy
+	}
+	return nil
+}
+
+func (x *AgentSpec) GetMetadata() *structpb.Struct {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
 }
 
 type Actor struct {
@@ -1032,7 +1081,7 @@ var File_pos_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_pos_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x18pos/agent/v1/agent.proto\x12\fpos.agent.v1\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1apos/common/v1/common.proto\"\xfc\x01\n" +
+	"\x18pos/agent/v1/agent.proto\x12\fpos.agent.v1\x1a\x19google/protobuf/any.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1apos/common/v1/common.proto\"\x8d\x04\n" +
 	"\tAgentSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\rR\aversion\x12\x12\n" +
@@ -1040,7 +1089,15 @@ const file_pos_agent_v1_agent_proto_rawDesc = "" +
 	"\finstructions\x18\x04 \x01(\tR\finstructions\x12%\n" +
 	"\x0ecapability_ids\x18\x05 \x03(\tR\rcapabilityIds\x128\n" +
 	"\x18max_parallel_invocations\x18\x06 \x01(\rR\x16maxParallelInvocations\x12,\n" +
-	"\x12serialize_by_actor\x18\a \x01(\bR\x10serializeByActor\"\x90\x01\n" +
+	"\x12serialize_by_actor\x18\a \x01(\bR\x10serializeByActor\x12\x12\n" +
+	"\x04role\x18\b \x01(\tR\x04role\x12\x12\n" +
+	"\x04tone\x18\t \x01(\tR\x04tone\x12:\n" +
+	"\fmodel_config\x18\n" +
+	" \x01(\v2\x17.google.protobuf.StructR\vmodelConfig\x12<\n" +
+	"\rmemory_policy\x18\v \x01(\v2\x17.google.protobuf.StructR\fmemoryPolicy\x128\n" +
+	"\vrisk_policy\x18\f \x01(\v2\x17.google.protobuf.StructR\n" +
+	"riskPolicy\x123\n" +
+	"\bmetadata\x18\r \x01(\v2\x17.google.protobuf.StructR\bmetadata\"\x90\x01\n" +
 	"\x05Actor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x17\n" +
@@ -1148,44 +1205,49 @@ var file_pos_agent_v1_agent_proto_goTypes = []any{
 	(*GetInvocationResponse)(nil),    // 14: pos.agent.v1.GetInvocationResponse
 	(*ListActorsRequest)(nil),        // 15: pos.agent.v1.ListActorsRequest
 	(*ListActorsResponse)(nil),       // 16: pos.agent.v1.ListActorsResponse
-	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
-	(*anypb.Any)(nil),                // 18: google.protobuf.Any
-	(*v1.PageRequest)(nil),           // 19: pos.common.v1.PageRequest
-	(*v1.PageResponse)(nil),          // 20: pos.common.v1.PageResponse
+	(*structpb.Struct)(nil),          // 17: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),    // 18: google.protobuf.Timestamp
+	(*anypb.Any)(nil),                // 19: google.protobuf.Any
+	(*v1.PageRequest)(nil),           // 20: pos.common.v1.PageRequest
+	(*v1.PageResponse)(nil),          // 21: pos.common.v1.PageResponse
 }
 var file_pos_agent_v1_agent_proto_depIdxs = []int32{
-	17, // 0: pos.agent.v1.Invocation.deadline:type_name -> google.protobuf.Timestamp
-	0,  // 1: pos.agent.v1.PutAgentSpecRequest.spec:type_name -> pos.agent.v1.AgentSpec
-	0,  // 2: pos.agent.v1.PutAgentSpecResponse.spec:type_name -> pos.agent.v1.AgentSpec
-	1,  // 3: pos.agent.v1.CreateActorRequest.actor:type_name -> pos.agent.v1.Actor
-	1,  // 4: pos.agent.v1.CreateActorResponse.actor:type_name -> pos.agent.v1.Actor
-	18, // 5: pos.agent.v1.StartInvocationRequest.input:type_name -> google.protobuf.Any
-	17, // 6: pos.agent.v1.StartInvocationRequest.deadline:type_name -> google.protobuf.Timestamp
-	2,  // 7: pos.agent.v1.CancelInvocationResponse.invocation:type_name -> pos.agent.v1.Invocation
-	1,  // 8: pos.agent.v1.GetActorResponse.actor:type_name -> pos.agent.v1.Actor
-	2,  // 9: pos.agent.v1.GetInvocationResponse.invocation:type_name -> pos.agent.v1.Invocation
-	19, // 10: pos.agent.v1.ListActorsRequest.page:type_name -> pos.common.v1.PageRequest
-	1,  // 11: pos.agent.v1.ListActorsResponse.actors:type_name -> pos.agent.v1.Actor
-	20, // 12: pos.agent.v1.ListActorsResponse.page:type_name -> pos.common.v1.PageResponse
-	3,  // 13: pos.agent.v1.AgentRuntimeCommandService.PutAgentSpec:input_type -> pos.agent.v1.PutAgentSpecRequest
-	5,  // 14: pos.agent.v1.AgentRuntimeCommandService.CreateActor:input_type -> pos.agent.v1.CreateActorRequest
-	7,  // 15: pos.agent.v1.AgentRuntimeCommandService.StartInvocation:input_type -> pos.agent.v1.StartInvocationRequest
-	9,  // 16: pos.agent.v1.AgentRuntimeCommandService.CancelInvocation:input_type -> pos.agent.v1.CancelInvocationRequest
-	11, // 17: pos.agent.v1.AgentRuntimeQueryService.GetActor:input_type -> pos.agent.v1.GetActorRequest
-	13, // 18: pos.agent.v1.AgentRuntimeQueryService.GetInvocation:input_type -> pos.agent.v1.GetInvocationRequest
-	15, // 19: pos.agent.v1.AgentRuntimeQueryService.ListActors:input_type -> pos.agent.v1.ListActorsRequest
-	4,  // 20: pos.agent.v1.AgentRuntimeCommandService.PutAgentSpec:output_type -> pos.agent.v1.PutAgentSpecResponse
-	6,  // 21: pos.agent.v1.AgentRuntimeCommandService.CreateActor:output_type -> pos.agent.v1.CreateActorResponse
-	8,  // 22: pos.agent.v1.AgentRuntimeCommandService.StartInvocation:output_type -> pos.agent.v1.StartInvocationResponse
-	10, // 23: pos.agent.v1.AgentRuntimeCommandService.CancelInvocation:output_type -> pos.agent.v1.CancelInvocationResponse
-	12, // 24: pos.agent.v1.AgentRuntimeQueryService.GetActor:output_type -> pos.agent.v1.GetActorResponse
-	14, // 25: pos.agent.v1.AgentRuntimeQueryService.GetInvocation:output_type -> pos.agent.v1.GetInvocationResponse
-	16, // 26: pos.agent.v1.AgentRuntimeQueryService.ListActors:output_type -> pos.agent.v1.ListActorsResponse
-	20, // [20:27] is the sub-list for method output_type
-	13, // [13:20] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	17, // 0: pos.agent.v1.AgentSpec.model_config:type_name -> google.protobuf.Struct
+	17, // 1: pos.agent.v1.AgentSpec.memory_policy:type_name -> google.protobuf.Struct
+	17, // 2: pos.agent.v1.AgentSpec.risk_policy:type_name -> google.protobuf.Struct
+	17, // 3: pos.agent.v1.AgentSpec.metadata:type_name -> google.protobuf.Struct
+	18, // 4: pos.agent.v1.Invocation.deadline:type_name -> google.protobuf.Timestamp
+	0,  // 5: pos.agent.v1.PutAgentSpecRequest.spec:type_name -> pos.agent.v1.AgentSpec
+	0,  // 6: pos.agent.v1.PutAgentSpecResponse.spec:type_name -> pos.agent.v1.AgentSpec
+	1,  // 7: pos.agent.v1.CreateActorRequest.actor:type_name -> pos.agent.v1.Actor
+	1,  // 8: pos.agent.v1.CreateActorResponse.actor:type_name -> pos.agent.v1.Actor
+	19, // 9: pos.agent.v1.StartInvocationRequest.input:type_name -> google.protobuf.Any
+	18, // 10: pos.agent.v1.StartInvocationRequest.deadline:type_name -> google.protobuf.Timestamp
+	2,  // 11: pos.agent.v1.CancelInvocationResponse.invocation:type_name -> pos.agent.v1.Invocation
+	1,  // 12: pos.agent.v1.GetActorResponse.actor:type_name -> pos.agent.v1.Actor
+	2,  // 13: pos.agent.v1.GetInvocationResponse.invocation:type_name -> pos.agent.v1.Invocation
+	20, // 14: pos.agent.v1.ListActorsRequest.page:type_name -> pos.common.v1.PageRequest
+	1,  // 15: pos.agent.v1.ListActorsResponse.actors:type_name -> pos.agent.v1.Actor
+	21, // 16: pos.agent.v1.ListActorsResponse.page:type_name -> pos.common.v1.PageResponse
+	3,  // 17: pos.agent.v1.AgentRuntimeCommandService.PutAgentSpec:input_type -> pos.agent.v1.PutAgentSpecRequest
+	5,  // 18: pos.agent.v1.AgentRuntimeCommandService.CreateActor:input_type -> pos.agent.v1.CreateActorRequest
+	7,  // 19: pos.agent.v1.AgentRuntimeCommandService.StartInvocation:input_type -> pos.agent.v1.StartInvocationRequest
+	9,  // 20: pos.agent.v1.AgentRuntimeCommandService.CancelInvocation:input_type -> pos.agent.v1.CancelInvocationRequest
+	11, // 21: pos.agent.v1.AgentRuntimeQueryService.GetActor:input_type -> pos.agent.v1.GetActorRequest
+	13, // 22: pos.agent.v1.AgentRuntimeQueryService.GetInvocation:input_type -> pos.agent.v1.GetInvocationRequest
+	15, // 23: pos.agent.v1.AgentRuntimeQueryService.ListActors:input_type -> pos.agent.v1.ListActorsRequest
+	4,  // 24: pos.agent.v1.AgentRuntimeCommandService.PutAgentSpec:output_type -> pos.agent.v1.PutAgentSpecResponse
+	6,  // 25: pos.agent.v1.AgentRuntimeCommandService.CreateActor:output_type -> pos.agent.v1.CreateActorResponse
+	8,  // 26: pos.agent.v1.AgentRuntimeCommandService.StartInvocation:output_type -> pos.agent.v1.StartInvocationResponse
+	10, // 27: pos.agent.v1.AgentRuntimeCommandService.CancelInvocation:output_type -> pos.agent.v1.CancelInvocationResponse
+	12, // 28: pos.agent.v1.AgentRuntimeQueryService.GetActor:output_type -> pos.agent.v1.GetActorResponse
+	14, // 29: pos.agent.v1.AgentRuntimeQueryService.GetInvocation:output_type -> pos.agent.v1.GetInvocationResponse
+	16, // 30: pos.agent.v1.AgentRuntimeQueryService.ListActors:output_type -> pos.agent.v1.ListActorsResponse
+	24, // [24:31] is the sub-list for method output_type
+	17, // [17:24] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_pos_agent_v1_agent_proto_init() }

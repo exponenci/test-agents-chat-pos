@@ -2,7 +2,11 @@
 
 `000001_init.up.sql` creates the initial PostgreSQL 17 schema and enables `pgcrypto` and `vector`. It covers identities/workspaces, agents, items, events/outbox, workflow DAGs and attempts, invocations, capabilities, policy/approvals, artifacts, memory, schedules, provider accounts/actions, and inbound deduplication.
 
-`000001_init.down.sql` is the destructive rollback for that initial schema. Review it before use; rollback removes POS data.
+`000002_conversations_personas.up.sql` adds explicit persona policy fields, durable Telegram/chat/thread bindings, and delegation attribution. Its down migration removes those additions.
+
+`000003_runtime_hardening.up.sql` adds restart-safe Gateway inbox/outbox delivery, conversation history, audit records, recurring scheduler leases/idempotency, durable invocation-result dispatch, and resumable capability releases.
+
+Down migrations are destructive rollbacks. Review them before use; rollback removes the corresponding POS data.
 
 ## Policy
 
@@ -13,4 +17,4 @@
 - Enforce correctness in SQL as well as Go: foreign keys, optimistic versions, idempotency, approval expiry/use, and lease ownership.
 - Test transaction and concurrency semantics against PostgreSQL, not only an in-memory adapter.
 
-`make migrate` applies only the initial up file and is intended for a fresh external database. The Compose service also mounts that migration into `/docker-entrypoint-initdb.d`; PostgreSQL executes it only on first initialization of the volume. A production migration runner is not implemented yet.
+`make migrate` applies all current up files and is intended for a fresh external database. Compose mounts all three into `/docker-entrypoint-initdb.d`; PostgreSQL executes them only on first initialization of the volume. Upgrade an existing database by applying only the migrations newer than its current version. A production migration runner and schema-version table are not implemented yet.

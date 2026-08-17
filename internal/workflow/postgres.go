@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,7 +23,7 @@ func (r *PostgresRepository) Create(run *Run) (*Run, bool, error) {
 		return nil, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	command, err := tx.Exec(ctx, `INSERT INTO runs(id,workspace_id,goal,status,plan_version,created_by,policy_set_id,command_idempotency_key,blocked_on_run_id,deadline,metadata,version,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,$8,NULLIF($9,'')::uuid,$10,$11,$12,$13,$14) ON CONFLICT(workspace_id,command_idempotency_key) DO NOTHING`, run.ID, run.WorkspaceID, run.Goal, run.Status, run.PlanVersion, run.CreatedBy, run.PolicySetID, run.IdempotencyKey, run.BlockedOnRunID, nullTime(run.Deadline), run.Metadata, run.Version, run.CreatedAt, run.UpdatedAt)
+	command, err := tx.Exec(ctx, `INSERT INTO runs(id,workspace_id,goal,status,plan_version,created_by,policy_set_id,command_idempotency_key,blocked_on_run_id,deadline,metadata,version,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,$8,NULLIF($9,'')::uuid,$10,$11,$12,$13,$14) ON CONFLICT(workspace_id,command_idempotency_key) DO NOTHING`, run.ID, run.WorkspaceID, run.Goal, run.Status, run.PlanVersion, run.CreatedBy, run.PolicySetID, run.IdempotencyKey, run.BlockedOnRunID, nullTime(run.Deadline), runMetadata(run), run.Version, run.CreatedAt, run.UpdatedAt)
 	if err != nil {
 		return nil, false, err
 	}
@@ -39,6 +40,11 @@ func (r *PostgresRepository) Create(run *Run) (*Run, bool, error) {
 	}
 	for _, step := range run.Steps {
 		if err := upsertStep(ctx, tx, step); err != nil {
+			return nil, false, err
+		}
+	}
+	for _, step := range run.Steps {
+		if err := upsertDelegation(ctx, tx, run, step); err != nil {
 			return nil, false, err
 		}
 	}
@@ -68,6 +74,7 @@ func (r *PostgresRepository) Get(workspaceID, runID string) (*Run, error) {
 		return nil, err
 	}
 	run.Status = RunStatus(status)
+	loadConversation(run)
 	if deadline != nil {
 		run.Deadline = *deadline
 	}
@@ -143,7 +150,7 @@ func (r *PostgresRepository) Update(run *Run, expectedVersion uint64) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	command, err := tx.Exec(ctx, `UPDATE runs SET status=$3,plan_version=$4,blocked_on_run_id=NULLIF($5,'')::uuid,deadline=$6,metadata=$7,version=$8,updated_at=$9 WHERE workspace_id=$1 AND id=$2 AND version=$10`, run.WorkspaceID, run.ID, run.Status, run.PlanVersion, run.BlockedOnRunID, nullTime(run.Deadline), run.Metadata, run.Version, run.UpdatedAt, expectedVersion)
+	command, err := tx.Exec(ctx, `UPDATE runs SET status=$3,plan_version=$4,blocked_on_run_id=NULLIF($5,'')::uuid,deadline=$6,metadata=$7,version=$8,updated_at=$9 WHERE workspace_id=$1 AND id=$2 AND version=$10`, run.WorkspaceID, run.ID, run.Status, run.PlanVersion, run.BlockedOnRunID, nullTime(run.Deadline), runMetadata(run), run.Version, run.UpdatedAt, expectedVersion)
 	if err != nil {
 		return err
 	}
@@ -163,6 +170,9 @@ func (r *PostgresRepository) Update(run *Run, expectedVersion uint64) error {
 			if _, err := tx.Exec(ctx, `INSERT INTO step_attempts(id,run_id,step_id,attempt_number,invocation_id,worker_id,status,idempotency_key,started_at,finished_at,error_code,error_message) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,NULLIF($6,''),$7,$8,$9,$10,NULLIF($11,''),NULLIF($12,'')) ON CONFLICT(step_id,attempt_number) DO UPDATE SET invocation_id=EXCLUDED.invocation_id,worker_id=EXCLUDED.worker_id,status=EXCLUDED.status,finished_at=EXCLUDED.finished_at,error_code=EXCLUDED.error_code,error_message=EXCLUDED.error_message`, attempt.ID, run.ID, step.ID, attempt.AttemptNumber, attempt.InvocationID, attempt.WorkerID, attempt.Status, attempt.IdempotencyKey, attempt.StartedAt, nullTime(attempt.FinishedAt), attempt.ErrorCode, attempt.ErrorMessage); err != nil {
 				return err
 			}
+		}
+		if err := upsertDelegation(ctx, tx, run, step); err != nil {
+			return err
 		}
 	}
 	return tx.Commit(ctx)
@@ -244,4 +254,51 @@ func nullTime(value time.Time) any {
 		return nil
 	}
 	return value
+}
+
+const conversationMetadataPrefix = "pos.conversation."
+
+func runMetadata(run *Run) map[string]string {
+	metadata := ensureMap(run.Metadata)
+	values := map[string]string{
+		"provider": run.Conversation.Provider, "provider_account_id": run.Conversation.ProviderAccountID,
+		"external_user_id": run.Conversation.ExternalUserID, "external_chat_id": run.Conversation.ExternalChatID,
+		"external_thread_id": run.Conversation.ExternalThreadID, "mode": run.Conversation.Mode,
+	}
+	for key, value := range values {
+		if value != "" {
+			metadata[conversationMetadataPrefix+key] = value
+		}
+	}
+	return metadata
+}
+
+func loadConversation(run *Run) {
+	run.Conversation = ConversationRef{
+		Provider: run.Metadata[conversationMetadataPrefix+"provider"], ProviderAccountID: run.Metadata[conversationMetadataPrefix+"provider_account_id"],
+		ExternalUserID: run.Metadata[conversationMetadataPrefix+"external_user_id"], ExternalChatID: run.Metadata[conversationMetadataPrefix+"external_chat_id"],
+		ExternalThreadID: run.Metadata[conversationMetadataPrefix+"external_thread_id"], Mode: run.Metadata[conversationMetadataPrefix+"mode"],
+	}
+}
+
+func upsertDelegation(ctx context.Context, tx pgx.Tx, run *Run, step *Step) error {
+	if !strings.HasPrefix(step.Type, "delegate.") || step.ActorID == run.CreatedBy {
+		return nil
+	}
+	status := "pending"
+	var completedAt any
+	switch step.Status {
+	case StepRunning:
+		status = "running"
+	case StepSucceeded:
+		status, completedAt = "succeeded", run.UpdatedAt
+	case StepFailed, StepCanceled:
+		status, completedAt = "failed", run.UpdatedAt
+	case StepBlocked:
+		status = "blocked"
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO delegations(workspace_id,run_id,step_id,delegated_by_actor_id,delegated_to_actor_id,objective,status,output_artifact_ids,completed_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8::uuid[],$9)
+		ON CONFLICT(run_id,step_id) DO UPDATE SET status=EXCLUDED.status,output_artifact_ids=EXCLUDED.output_artifact_ids,completed_at=EXCLUDED.completed_at`, run.WorkspaceID, run.ID, step.ID, run.CreatedBy, step.ActorID, string(step.Input), status, nonNilStrings(step.OutputArtifactIDs), completedAt)
+	return err
 }

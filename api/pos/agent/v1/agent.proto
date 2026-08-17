@@ -3,12 +3,19 @@ syntax = "proto3";
 package pos.agent.v1;
 
 import "google/protobuf/any.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "pos/common/v1/common.proto";
 
 message AgentSpec {
   string id = 1; uint32 version = 2; string name = 3; string instructions = 4;
   repeated string capability_ids = 5; uint32 max_parallel_invocations = 6; bool serialize_by_actor = 7;
+  string role = 8;
+  string tone = 9;
+  google.protobuf.Struct model_config = 10;
+  google.protobuf.Struct memory_policy = 11;
+  google.protobuf.Struct risk_policy = 12;
+  google.protobuf.Struct metadata = 13;
 }
 message Actor { string id = 1; string workspace_id = 2; string spec_id = 3; uint32 spec_version = 4; bool enabled = 5; }
 message Invocation {
@@ -46,4 +53,3 @@ service AgentRuntimeQueryService {
   rpc GetInvocation(GetInvocationRequest) returns (GetInvocationResponse);
   rpc ListActors(ListActorsRequest) returns (ListActorsResponse);
 }
-

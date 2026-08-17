@@ -18,5 +18,6 @@ Compatibility rules:
 - Keep commands imperative and events past tense.
 - Prefer typed messages/enums over unstructured maps at durable boundaries.
 - Keep workspace identity explicit on tenant-scoped operations.
+- Keep `provider_account_id` on transport identities: it distinguishes user-visible bots that share one provider and Gateway.
 
 Generated bindings are build artifacts, not an implementation. A service is reachable only after its handler is implemented and mounted by a command. At present, `internal/api` implements the Workflow command/query services; the other schemas define the intended surface but are not yet exposed.

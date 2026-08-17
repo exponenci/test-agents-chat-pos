@@ -92,6 +92,48 @@ type Run struct {
 	CreatedAt      time.Time         `json:"created_at"`
 	UpdatedAt      time.Time         `json:"updated_at"`
 	Metadata       map[string]string `json:"metadata,omitempty"`
+	Conversation   ConversationRef   `json:"conversation,omitempty"`
+}
+
+// ConversationRef is the durable reply route for a Run. ProviderAccountID is
+// the user-visible bot persona; ExternalThreadID identifies a forum topic.
+type ConversationRef struct {
+	Provider          string `json:"provider,omitempty"`
+	ProviderAccountID string `json:"provider_account_id,omitempty"`
+	ExternalUserID    string `json:"external_user_id,omitempty"`
+	ExternalChatID    string `json:"external_chat_id,omitempty"`
+	ExternalThreadID  string `json:"external_thread_id,omitempty"`
+	Mode              string `json:"mode,omitempty"`
+}
+
+type StartOptions struct {
+	Conversation ConversationRef
+	Metadata     map[string]string
+}
+
+type NotificationKind string
+
+const (
+	NotificationStepSucceeded  NotificationKind = "step_succeeded"
+	NotificationRetrying       NotificationKind = "retrying"
+	NotificationApprovalNeeded NotificationKind = "approval_needed"
+	NotificationRunBlocked     NotificationKind = "run_blocked"
+	NotificationRunFailed      NotificationKind = "run_failed"
+	NotificationRunSucceeded   NotificationKind = "run_succeeded"
+	NotificationRunCanceled    NotificationKind = "run_canceled"
+)
+
+type Notification struct {
+	Kind          NotificationKind
+	Run           *Run
+	StepID        string
+	ActorID       string
+	Output        []byte
+	ErrorCode     string
+	ErrorMessage  string
+	ApprovalToken string
+	ArgsHash      string
+	Attempt       uint32
 }
 
 type PlannedStep struct {

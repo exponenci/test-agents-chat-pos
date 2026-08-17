@@ -36,3 +36,11 @@ message HealthCheck {
   google.protobuf.Timestamp checked_at = 4;
 }
 
+message ConversationRef {
+  string provider = 1;
+  string provider_account_id = 2;
+  string external_user_id = 3;
+  string external_chat_id = 4;
+  string external_thread_id = 5;
+  string mode = 6;
+}

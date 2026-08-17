@@ -410,6 +410,7 @@ type Run struct {
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	BlockedOnRunId string                 `protobuf:"bytes,11,opt,name=blocked_on_run_id,json=blockedOnRunId,proto3" json:"blocked_on_run_id,omitempty"`
+	Conversation   *v1.ConversationRef    `protobuf:"bytes,12,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -519,6 +520,13 @@ func (x *Run) GetBlockedOnRunId() string {
 		return x.BlockedOnRunId
 	}
 	return ""
+}
+
+func (x *Run) GetConversation() *v1.ConversationRef {
+	if x != nil {
+		return x.Conversation
+	}
+	return nil
 }
 
 type StepAttempt struct {
@@ -896,6 +904,7 @@ type StartRunRequest struct {
 	InitialContext *anypb.Any             `protobuf:"bytes,3,opt,name=initial_context,json=initialContext,proto3" json:"initial_context,omitempty"`
 	ActorId        string                 `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	Conversation   *v1.ConversationRef    `protobuf:"bytes,6,opt,name=conversation,proto3" json:"conversation,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -963,6 +972,13 @@ func (x *StartRunRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *StartRunRequest) GetConversation() *v1.ConversationRef {
+	if x != nil {
+		return x.Conversation
+	}
+	return nil
 }
 
 type StartRunResponse struct {
@@ -1800,7 +1816,7 @@ const file_pos_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x1dcompensation_step_template_id\x18\x0e \x01(\tR\x1acompensationStepTemplateId\x12\x1d\n" +
 	"\n" +
 	"risk_level\x18\x0f \x01(\rR\triskLevel\x12\x19\n" +
-	"\bis_pivot\x18\x10 \x01(\bR\aisPivot\"\xb4\x03\n" +
+	"\bis_pivot\x18\x10 \x01(\bR\aisPivot\"\xf8\x03\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x12\n" +
@@ -1816,7 +1832,8 @@ const file_pos_workflow_v1_workflow_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12)\n" +
-	"\x11blocked_on_run_id\x18\v \x01(\tR\x0eblockedOnRunId\"\xb3\x03\n" +
+	"\x11blocked_on_run_id\x18\v \x01(\tR\x0eblockedOnRunId\x12B\n" +
+	"\fconversation\x18\f \x01(\v2\x1e.pos.common.v1.ConversationRefR\fconversation\"\xb3\x03\n" +
 	"\vStepAttempt\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x17\n" +
@@ -1854,13 +1871,14 @@ const file_pos_workflow_v1_workflow_proto_rawDesc = "" +
 	"\tPlanPatch\x12(\n" +
 	"\x10based_on_version\x18\x01 \x01(\x04R\x0ebasedOnVersion\x129\n" +
 	"\tadd_steps\x18\x02 \x03(\v2\x1c.pos.workflow.v1.PlannedStepR\baddSteps\x125\n" +
-	"\x17cancel_pending_step_ids\x18\x03 \x03(\tR\x14cancelPendingStepIds\"\xcb\x01\n" +
+	"\x17cancel_pending_step_ids\x18\x03 \x03(\tR\x14cancelPendingStepIds\"\x8f\x02\n" +
 	"\x0fStartRunRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x12\n" +
 	"\x04goal\x18\x02 \x01(\tR\x04goal\x12=\n" +
 	"\x0finitial_context\x18\x03 \x01(\v2\x14.google.protobuf.AnyR\x0einitialContext\x12\x19\n" +
 	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12'\n" +
-	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\":\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12B\n" +
+	"\fconversation\x18\x06 \x01(\v2\x1e.pos.common.v1.ConversationRefR\fconversation\":\n" +
 	"\x10StartRunResponse\x12&\n" +
 	"\x03run\x18\x01 \x01(\v2\x14.pos.workflow.v1.RunR\x03run\"d\n" +
 	"\x10CancelRunRequest\x12!\n" +
@@ -1991,8 +2009,9 @@ var file_pos_workflow_v1_workflow_proto_goTypes = []any{
 	(*durationpb.Duration)(nil),   // 25: google.protobuf.Duration
 	(*anypb.Any)(nil),             // 26: google.protobuf.Any
 	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),        // 28: pos.common.v1.PageRequest
-	(*v1.PageResponse)(nil),       // 29: pos.common.v1.PageResponse
+	(*v1.ConversationRef)(nil),    // 28: pos.common.v1.ConversationRef
+	(*v1.PageRequest)(nil),        // 29: pos.common.v1.PageRequest
+	(*v1.PageResponse)(nil),       // 30: pos.common.v1.PageResponse
 }
 var file_pos_workflow_v1_workflow_proto_depIdxs = []int32{
 	25, // 0: pos.workflow.v1.RetryPolicy.initial_backoff:type_name -> google.protobuf.Duration
@@ -2005,47 +2024,49 @@ var file_pos_workflow_v1_workflow_proto_depIdxs = []int32{
 	3,  // 7: pos.workflow.v1.Run.steps:type_name -> pos.workflow.v1.Step
 	27, // 8: pos.workflow.v1.Run.created_at:type_name -> google.protobuf.Timestamp
 	27, // 9: pos.workflow.v1.Run.updated_at:type_name -> google.protobuf.Timestamp
-	27, // 10: pos.workflow.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
-	27, // 11: pos.workflow.v1.StepAttempt.finished_at:type_name -> google.protobuf.Timestamp
-	26, // 12: pos.workflow.v1.PlannedStep.input:type_name -> google.protobuf.Any
-	2,  // 13: pos.workflow.v1.PlannedStep.retry:type_name -> pos.workflow.v1.RetryPolicy
-	25, // 14: pos.workflow.v1.PlannedStep.timeout:type_name -> google.protobuf.Duration
-	6,  // 15: pos.workflow.v1.Plan.steps:type_name -> pos.workflow.v1.PlannedStep
-	6,  // 16: pos.workflow.v1.PlanPatch.add_steps:type_name -> pos.workflow.v1.PlannedStep
-	26, // 17: pos.workflow.v1.StartRunRequest.initial_context:type_name -> google.protobuf.Any
-	4,  // 18: pos.workflow.v1.StartRunResponse.run:type_name -> pos.workflow.v1.Run
-	4,  // 19: pos.workflow.v1.CancelRunResponse.run:type_name -> pos.workflow.v1.Run
-	4,  // 20: pos.workflow.v1.ApproveStepResponse.run:type_name -> pos.workflow.v1.Run
-	4,  // 21: pos.workflow.v1.ResumeRunResponse.run:type_name -> pos.workflow.v1.Run
-	4,  // 22: pos.workflow.v1.GetRunResponse.run:type_name -> pos.workflow.v1.Run
-	0,  // 23: pos.workflow.v1.ListRunsRequest.statuses:type_name -> pos.workflow.v1.RunStatus
-	28, // 24: pos.workflow.v1.ListRunsRequest.page:type_name -> pos.common.v1.PageRequest
-	4,  // 25: pos.workflow.v1.ListRunsResponse.runs:type_name -> pos.workflow.v1.Run
-	29, // 26: pos.workflow.v1.ListRunsResponse.page:type_name -> pos.common.v1.PageResponse
-	7,  // 27: pos.workflow.v1.CreatePlanResponse.plan:type_name -> pos.workflow.v1.Plan
-	4,  // 28: pos.workflow.v1.ReplanRequest.current_run:type_name -> pos.workflow.v1.Run
-	8,  // 29: pos.workflow.v1.ReplanResponse.patch:type_name -> pos.workflow.v1.PlanPatch
-	9,  // 30: pos.workflow.v1.WorkflowCommandService.StartRun:input_type -> pos.workflow.v1.StartRunRequest
-	11, // 31: pos.workflow.v1.WorkflowCommandService.CancelRun:input_type -> pos.workflow.v1.CancelRunRequest
-	13, // 32: pos.workflow.v1.WorkflowCommandService.ApproveStep:input_type -> pos.workflow.v1.ApproveStepRequest
-	15, // 33: pos.workflow.v1.WorkflowCommandService.ResumeRun:input_type -> pos.workflow.v1.ResumeRunRequest
-	17, // 34: pos.workflow.v1.WorkflowQueryService.GetRun:input_type -> pos.workflow.v1.GetRunRequest
-	19, // 35: pos.workflow.v1.WorkflowQueryService.ListRuns:input_type -> pos.workflow.v1.ListRunsRequest
-	21, // 36: pos.workflow.v1.PlannerService.CreatePlan:input_type -> pos.workflow.v1.CreatePlanRequest
-	23, // 37: pos.workflow.v1.PlannerService.Replan:input_type -> pos.workflow.v1.ReplanRequest
-	10, // 38: pos.workflow.v1.WorkflowCommandService.StartRun:output_type -> pos.workflow.v1.StartRunResponse
-	12, // 39: pos.workflow.v1.WorkflowCommandService.CancelRun:output_type -> pos.workflow.v1.CancelRunResponse
-	14, // 40: pos.workflow.v1.WorkflowCommandService.ApproveStep:output_type -> pos.workflow.v1.ApproveStepResponse
-	16, // 41: pos.workflow.v1.WorkflowCommandService.ResumeRun:output_type -> pos.workflow.v1.ResumeRunResponse
-	18, // 42: pos.workflow.v1.WorkflowQueryService.GetRun:output_type -> pos.workflow.v1.GetRunResponse
-	20, // 43: pos.workflow.v1.WorkflowQueryService.ListRuns:output_type -> pos.workflow.v1.ListRunsResponse
-	22, // 44: pos.workflow.v1.PlannerService.CreatePlan:output_type -> pos.workflow.v1.CreatePlanResponse
-	24, // 45: pos.workflow.v1.PlannerService.Replan:output_type -> pos.workflow.v1.ReplanResponse
-	38, // [38:46] is the sub-list for method output_type
-	30, // [30:38] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	28, // 10: pos.workflow.v1.Run.conversation:type_name -> pos.common.v1.ConversationRef
+	27, // 11: pos.workflow.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
+	27, // 12: pos.workflow.v1.StepAttempt.finished_at:type_name -> google.protobuf.Timestamp
+	26, // 13: pos.workflow.v1.PlannedStep.input:type_name -> google.protobuf.Any
+	2,  // 14: pos.workflow.v1.PlannedStep.retry:type_name -> pos.workflow.v1.RetryPolicy
+	25, // 15: pos.workflow.v1.PlannedStep.timeout:type_name -> google.protobuf.Duration
+	6,  // 16: pos.workflow.v1.Plan.steps:type_name -> pos.workflow.v1.PlannedStep
+	6,  // 17: pos.workflow.v1.PlanPatch.add_steps:type_name -> pos.workflow.v1.PlannedStep
+	26, // 18: pos.workflow.v1.StartRunRequest.initial_context:type_name -> google.protobuf.Any
+	28, // 19: pos.workflow.v1.StartRunRequest.conversation:type_name -> pos.common.v1.ConversationRef
+	4,  // 20: pos.workflow.v1.StartRunResponse.run:type_name -> pos.workflow.v1.Run
+	4,  // 21: pos.workflow.v1.CancelRunResponse.run:type_name -> pos.workflow.v1.Run
+	4,  // 22: pos.workflow.v1.ApproveStepResponse.run:type_name -> pos.workflow.v1.Run
+	4,  // 23: pos.workflow.v1.ResumeRunResponse.run:type_name -> pos.workflow.v1.Run
+	4,  // 24: pos.workflow.v1.GetRunResponse.run:type_name -> pos.workflow.v1.Run
+	0,  // 25: pos.workflow.v1.ListRunsRequest.statuses:type_name -> pos.workflow.v1.RunStatus
+	29, // 26: pos.workflow.v1.ListRunsRequest.page:type_name -> pos.common.v1.PageRequest
+	4,  // 27: pos.workflow.v1.ListRunsResponse.runs:type_name -> pos.workflow.v1.Run
+	30, // 28: pos.workflow.v1.ListRunsResponse.page:type_name -> pos.common.v1.PageResponse
+	7,  // 29: pos.workflow.v1.CreatePlanResponse.plan:type_name -> pos.workflow.v1.Plan
+	4,  // 30: pos.workflow.v1.ReplanRequest.current_run:type_name -> pos.workflow.v1.Run
+	8,  // 31: pos.workflow.v1.ReplanResponse.patch:type_name -> pos.workflow.v1.PlanPatch
+	9,  // 32: pos.workflow.v1.WorkflowCommandService.StartRun:input_type -> pos.workflow.v1.StartRunRequest
+	11, // 33: pos.workflow.v1.WorkflowCommandService.CancelRun:input_type -> pos.workflow.v1.CancelRunRequest
+	13, // 34: pos.workflow.v1.WorkflowCommandService.ApproveStep:input_type -> pos.workflow.v1.ApproveStepRequest
+	15, // 35: pos.workflow.v1.WorkflowCommandService.ResumeRun:input_type -> pos.workflow.v1.ResumeRunRequest
+	17, // 36: pos.workflow.v1.WorkflowQueryService.GetRun:input_type -> pos.workflow.v1.GetRunRequest
+	19, // 37: pos.workflow.v1.WorkflowQueryService.ListRuns:input_type -> pos.workflow.v1.ListRunsRequest
+	21, // 38: pos.workflow.v1.PlannerService.CreatePlan:input_type -> pos.workflow.v1.CreatePlanRequest
+	23, // 39: pos.workflow.v1.PlannerService.Replan:input_type -> pos.workflow.v1.ReplanRequest
+	10, // 40: pos.workflow.v1.WorkflowCommandService.StartRun:output_type -> pos.workflow.v1.StartRunResponse
+	12, // 41: pos.workflow.v1.WorkflowCommandService.CancelRun:output_type -> pos.workflow.v1.CancelRunResponse
+	14, // 42: pos.workflow.v1.WorkflowCommandService.ApproveStep:output_type -> pos.workflow.v1.ApproveStepResponse
+	16, // 43: pos.workflow.v1.WorkflowCommandService.ResumeRun:output_type -> pos.workflow.v1.ResumeRunResponse
+	18, // 44: pos.workflow.v1.WorkflowQueryService.GetRun:output_type -> pos.workflow.v1.GetRunResponse
+	20, // 45: pos.workflow.v1.WorkflowQueryService.ListRuns:output_type -> pos.workflow.v1.ListRunsResponse
+	22, // 46: pos.workflow.v1.PlannerService.CreatePlan:output_type -> pos.workflow.v1.CreatePlanResponse
+	24, // 47: pos.workflow.v1.PlannerService.Replan:output_type -> pos.workflow.v1.ReplanResponse
+	40, // [40:48] is the sub-list for method output_type
+	32, // [32:40] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_pos_workflow_v1_workflow_proto_init() }

@@ -25,12 +25,15 @@ const (
 )
 
 type TransportIdentity struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Provider       string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
-	ExternalUserId string                 `protobuf:"bytes,2,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
-	ExternalChatId string                 `protobuf:"bytes,3,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Provider          string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	ExternalUserId    string                 `protobuf:"bytes,2,opt,name=external_user_id,json=externalUserId,proto3" json:"external_user_id,omitempty"`
+	ExternalChatId    string                 `protobuf:"bytes,3,opt,name=external_chat_id,json=externalChatId,proto3" json:"external_chat_id,omitempty"`
+	ProviderAccountId string                 `protobuf:"bytes,4,opt,name=provider_account_id,json=providerAccountId,proto3" json:"provider_account_id,omitempty"`
+	ExternalThreadId  string                 `protobuf:"bytes,5,opt,name=external_thread_id,json=externalThreadId,proto3" json:"external_thread_id,omitempty"`
+	ConversationMode  string                 `protobuf:"bytes,6,opt,name=conversation_mode,json=conversationMode,proto3" json:"conversation_mode,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *TransportIdentity) Reset() {
@@ -80,6 +83,27 @@ func (x *TransportIdentity) GetExternalUserId() string {
 func (x *TransportIdentity) GetExternalChatId() string {
 	if x != nil {
 		return x.ExternalChatId
+	}
+	return ""
+}
+
+func (x *TransportIdentity) GetProviderAccountId() string {
+	if x != nil {
+		return x.ProviderAccountId
+	}
+	return ""
+}
+
+func (x *TransportIdentity) GetExternalThreadId() string {
+	if x != nil {
+		return x.ExternalThreadId
+	}
+	return ""
+}
+
+func (x *TransportIdentity) GetConversationMode() string {
+	if x != nil {
+		return x.ConversationMode
 	}
 	return ""
 }
@@ -205,12 +229,14 @@ func (x *IngestMessageRequest) GetMessage() *InboundMessage {
 }
 
 type IngestMessageResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DeliveryId    string                 `protobuf:"bytes,1,opt,name=delivery_id,json=deliveryId,proto3" json:"delivery_id,omitempty"`
-	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Duplicate     bool                   `protobuf:"varint,3,opt,name=duplicate,proto3" json:"duplicate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	DeliveryId        string                 `protobuf:"bytes,1,opt,name=delivery_id,json=deliveryId,proto3" json:"delivery_id,omitempty"`
+	RunId             string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Duplicate         bool                   `protobuf:"varint,3,opt,name=duplicate,proto3" json:"duplicate,omitempty"`
+	ActorId           string                 `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ProviderAccountId string                 `protobuf:"bytes,5,opt,name=provider_account_id,json=providerAccountId,proto3" json:"provider_account_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *IngestMessageResponse) Reset() {
@@ -262,6 +288,20 @@ func (x *IngestMessageResponse) GetDuplicate() bool {
 		return x.Duplicate
 	}
 	return false
+}
+
+func (x *IngestMessageResponse) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *IngestMessageResponse) GetProviderAccountId() string {
+	if x != nil {
+		return x.ProviderAccountId
+	}
+	return ""
 }
 
 type SendMessageRequest struct {
@@ -1804,11 +1844,14 @@ var File_pos_platform_v1_platform_proto protoreflect.FileDescriptor
 
 const file_pos_platform_v1_platform_proto_rawDesc = "" +
 	"\n" +
-	"\x1epos/platform/v1/platform.proto\x12\x0fpos.platform.v1\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1apos/common/v1/common.proto\"\x83\x01\n" +
+	"\x1epos/platform/v1/platform.proto\x12\x0fpos.platform.v1\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1apos/common/v1/common.proto\"\x8e\x02\n" +
 	"\x11TransportIdentity\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12(\n" +
 	"\x10external_user_id\x18\x02 \x01(\tR\x0eexternalUserId\x12(\n" +
-	"\x10external_chat_id\x18\x03 \x01(\tR\x0eexternalChatId\"\xfd\x01\n" +
+	"\x10external_chat_id\x18\x03 \x01(\tR\x0eexternalChatId\x12.\n" +
+	"\x13provider_account_id\x18\x04 \x01(\tR\x11providerAccountId\x12,\n" +
+	"\x12external_thread_id\x18\x05 \x01(\tR\x10externalThreadId\x12+\n" +
+	"\x11conversation_mode\x18\x06 \x01(\tR\x10conversationMode\"\xfd\x01\n" +
 	"\x0eInboundMessage\x12.\n" +
 	"\x13external_message_id\x18\x01 \x01(\tR\x11externalMessageId\x12>\n" +
 	"\bidentity\x18\x02 \x01(\v2\".pos.platform.v1.TransportIdentityR\bidentity\x12\x12\n" +
@@ -1816,12 +1859,14 @@ const file_pos_platform_v1_platform_proto_rawDesc = "" +
 	"\x0fattachment_refs\x18\x04 \x03(\tR\x0eattachmentRefs\x12>\n" +
 	"\x1creply_to_external_message_id\x18\x05 \x01(\tR\x18replyToExternalMessageId\"Q\n" +
 	"\x14IngestMessageRequest\x129\n" +
-	"\amessage\x18\x01 \x01(\v2\x1f.pos.platform.v1.InboundMessageR\amessage\"m\n" +
+	"\amessage\x18\x01 \x01(\v2\x1f.pos.platform.v1.InboundMessageR\amessage\"\xb8\x01\n" +
 	"\x15IngestMessageResponse\x12\x1f\n" +
 	"\vdelivery_id\x18\x01 \x01(\tR\n" +
 	"deliveryId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
-	"\tduplicate\x18\x03 \x01(\bR\tduplicate\"\xd7\x01\n" +
+	"\tduplicate\x18\x03 \x01(\bR\tduplicate\x12\x19\n" +
+	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12.\n" +
+	"\x13provider_account_id\x18\x05 \x01(\tR\x11providerAccountId\"\xd7\x01\n" +
 	"\x12SendMessageRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12>\n" +
 	"\bidentity\x18\x02 \x01(\v2\".pos.platform.v1.TransportIdentityR\bidentity\x12\x12\n" +

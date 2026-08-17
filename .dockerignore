@@ -1,6 +1,8 @@
 .git
-.github
+.env
+.env.*
+!.env.example
 .codex
-.pos-data
-gen/go
-deep-research-report.md
+tmp
+deploy/compose/data
+**/*.test
