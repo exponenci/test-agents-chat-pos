@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package pos.platform.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "pos/common/v1/common.proto";
+
+message TransportIdentity { string provider = 1; string external_user_id = 2; string external_chat_id = 3; }
+message InboundMessage {
+  string external_message_id = 1; TransportIdentity identity = 2; string text = 3;
+  repeated string attachment_refs = 4; string reply_to_external_message_id = 5;
+}
+message IngestMessageRequest { InboundMessage message = 1; }
+message IngestMessageResponse { string delivery_id = 1; string run_id = 2; bool duplicate = 3; }
+message SendMessageRequest { string workspace_id = 1; TransportIdentity identity = 2; string text = 3; repeated string artifact_ids = 4; string idempotency_key = 5; }
+message SendMessageResponse { string delivery_id = 1; string status = 2; }
+service GatewayCommandService {
+  rpc IngestMessage(IngestMessageRequest) returns (IngestMessageResponse);
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+}
+
+message Workspace {
+  string id = 1; string name = 2; string timezone = 3; string policy_set_id = 4;
+  map<string, string> settings = 5; uint64 version = 6;
+}
+message CreateWorkspaceRequest { Workspace workspace = 1; string idempotency_key = 2; }
+message CreateWorkspaceResponse { Workspace workspace = 1; }
+message UpdateWorkspaceRequest { Workspace workspace = 1; uint64 expected_version = 2; string idempotency_key = 3; }
+message UpdateWorkspaceResponse { Workspace workspace = 1; }
+message GetWorkspaceRequest { string workspace_id = 1; }
+message GetWorkspaceResponse { Workspace workspace = 1; }
+service WorkspaceCommandService {
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  rpc UpdateWorkspace(UpdateWorkspaceRequest) returns (UpdateWorkspaceResponse);
+}
+service WorkspaceQueryService { rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse); }
+
+message Schedule {
+  string id = 1; string workspace_id = 2; string trigger_type = 3; string expression = 4;
+  string timezone = 5; google.protobuf.Any command = 6; bool enabled = 7;
+  google.protobuf.Timestamp next_fire_at = 8;
+}
+message CreateScheduleRequest { Schedule schedule = 1; string idempotency_key = 2; }
+message CreateScheduleResponse { Schedule schedule = 1; }
+message PauseScheduleRequest { string workspace_id = 1; string schedule_id = 2; }
+message PauseScheduleResponse { Schedule schedule = 1; }
+message ResumeScheduleRequest { string workspace_id = 1; string schedule_id = 2; }
+message ResumeScheduleResponse { Schedule schedule = 1; }
+message DeleteScheduleRequest { string workspace_id = 1; string schedule_id = 2; }
+message DeleteScheduleResponse {}
+service SchedulerCommandService {
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc PauseSchedule(PauseScheduleRequest) returns (PauseScheduleResponse);
+  rpc ResumeSchedule(ResumeScheduleRequest) returns (ResumeScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+}
+
+message ConnectRequest { string workspace_id = 1; string provider = 2; string authorization_code = 3; }
+message ConnectResponse { string provider_account_id = 1; string status = 2; }
+message DisconnectRequest { string workspace_id = 1; string provider_account_id = 2; }
+message DisconnectResponse {}
+message SyncRequest { string workspace_id = 1; string provider_account_id = 2; }
+message SyncResponse { string job_id = 1; }
+service ProviderCommandService {
+  rpc Connect(ConnectRequest) returns (ConnectResponse);
+  rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+  rpc Sync(SyncRequest) returns (SyncResponse);
+}
+
+message HealthRequest {}
+message HealthResponse { repeated pos.common.v1.HealthCheck checks = 1; }
+message ReadinessRequest {}
+message ReadinessResponse { bool ready = 1; repeated pos.common.v1.HealthCheck checks = 2; }
+message VersionRequest {}
+message VersionResponse { string version = 1; string commit = 2; string built_at = 3; }
+service SystemService {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc Readiness(ReadinessRequest) returns (ReadinessResponse);
+  rpc Version(VersionRequest) returns (VersionResponse);
+}

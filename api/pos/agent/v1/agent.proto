@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package pos.agent.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "pos/common/v1/common.proto";
+
+message AgentSpec {
+  string id = 1; uint32 version = 2; string name = 3; string instructions = 4;
+  repeated string capability_ids = 5; uint32 max_parallel_invocations = 6; bool serialize_by_actor = 7;
+}
+message Actor { string id = 1; string workspace_id = 2; string spec_id = 3; uint32 spec_version = 4; bool enabled = 5; }
+message Invocation {
+  string id = 1; string workspace_id = 2; string actor_id = 3; string run_id = 4;
+  string step_id = 5; string status = 6; string idempotency_key = 7;
+  google.protobuf.Timestamp deadline = 8; repeated string artifact_ids = 9;
+}
+message PutAgentSpecRequest { AgentSpec spec = 1; }
+message PutAgentSpecResponse { AgentSpec spec = 1; }
+message CreateActorRequest { Actor actor = 1; }
+message CreateActorResponse { Actor actor = 1; }
+message StartInvocationRequest {
+  string workspace_id = 1; string actor_id = 2; string run_id = 3; string step_id = 4;
+  google.protobuf.Any input = 5; repeated string artifact_ids = 6; string idempotency_key = 7;
+  google.protobuf.Timestamp deadline = 8;
+}
+message StartInvocationResponse { string invocation_id = 1; string status = 2; }
+message CancelInvocationRequest { string workspace_id = 1; string invocation_id = 2; string reason = 3; }
+message CancelInvocationResponse { Invocation invocation = 1; }
+message GetActorRequest { string workspace_id = 1; string actor_id = 2; }
+message GetActorResponse { Actor actor = 1; }
+message GetInvocationRequest { string workspace_id = 1; string invocation_id = 2; }
+message GetInvocationResponse { Invocation invocation = 1; }
+message ListActorsRequest { string workspace_id = 1; pos.common.v1.PageRequest page = 2; }
+message ListActorsResponse { repeated Actor actors = 1; pos.common.v1.PageResponse page = 2; }
+
+service AgentRuntimeCommandService {
+  rpc PutAgentSpec(PutAgentSpecRequest) returns (PutAgentSpecResponse);
+  rpc CreateActor(CreateActorRequest) returns (CreateActorResponse);
+  rpc StartInvocation(StartInvocationRequest) returns (StartInvocationResponse);
+  rpc CancelInvocation(CancelInvocationRequest) returns (CancelInvocationResponse);
+}
+service AgentRuntimeQueryService {
+  rpc GetActor(GetActorRequest) returns (GetActorResponse);
+  rpc GetInvocation(GetInvocationRequest) returns (GetInvocationResponse);
+  rpc ListActors(ListActorsRequest) returns (ListActorsResponse);
+}
+

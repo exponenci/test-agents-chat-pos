@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package pos.workflow.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "pos/common/v1/common.proto";
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_PLANNING = 1;
+  RUN_STATUS_RUNNING = 2;
+  RUN_STATUS_WAITING = 3;
+  RUN_STATUS_BLOCKED = 4;
+  RUN_STATUS_SUCCEEDED = 5;
+  RUN_STATUS_FAILED = 6;
+  RUN_STATUS_CANCELING = 7;
+  RUN_STATUS_CANCELED = 8;
+}
+enum StepStatus {
+  STEP_STATUS_UNSPECIFIED = 0;
+  STEP_STATUS_PENDING = 1;
+  STEP_STATUS_READY = 2;
+  STEP_STATUS_RUNNING = 3;
+  STEP_STATUS_WAITING_APPROVAL = 4;
+  STEP_STATUS_BLOCKED = 5;
+  STEP_STATUS_SUCCEEDED = 6;
+  STEP_STATUS_FAILED = 7;
+  STEP_STATUS_COMPENSATING = 8;
+  STEP_STATUS_COMPENSATED = 9;
+  STEP_STATUS_CANCELED = 10;
+}
+message RetryPolicy {
+  uint32 max_attempts = 1;
+  google.protobuf.Duration initial_backoff = 2;
+  google.protobuf.Duration max_backoff = 3;
+  double multiplier = 4;
+}
+message Step {
+  string id = 1;
+  string run_id = 2;
+  string name = 3;
+  string type = 4;
+  repeated string dependency_ids = 5;
+  string actor_id = 6;
+  string required_capability = 7;
+  StepStatus status = 8;
+  google.protobuf.Any input = 9;
+  repeated string input_artifact_ids = 10;
+  repeated string output_artifact_ids = 11;
+  RetryPolicy retry = 12;
+  google.protobuf.Duration timeout = 13;
+  string compensation_step_template_id = 14;
+  uint32 risk_level = 15;
+  bool is_pivot = 16;
+}
+message Run {
+  string id = 1;
+  string workspace_id = 2;
+  string goal = 3;
+  RunStatus status = 4;
+  uint64 plan_version = 5;
+  repeated Step steps = 6;
+  string created_by = 7;
+  string policy_set_id = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string blocked_on_run_id = 11;
+}
+message StepAttempt {
+  string id = 1; string run_id = 2; string step_id = 3; uint32 attempt_number = 4;
+  string invocation_id = 5; string worker_id = 6; string status = 7;
+  string idempotency_key = 8; google.protobuf.Timestamp started_at = 9;
+  google.protobuf.Timestamp finished_at = 10; string error_code = 11; string error_message = 12;
+}
+message PlannedStep {
+  string id = 1; string name = 2; string type = 3; repeated string dependency_ids = 4;
+  string actor_id = 5; string required_capability = 6; google.protobuf.Any input = 7;
+  RetryPolicy retry = 8; google.protobuf.Duration timeout = 9; uint32 risk_level = 10; bool is_pivot = 11;
+}
+message Plan { uint64 version = 1; repeated PlannedStep steps = 2; }
+message PlanPatch {
+  uint64 based_on_version = 1;
+  repeated PlannedStep add_steps = 2;
+  repeated string cancel_pending_step_ids = 3;
+}
+message StartRunRequest {
+  string workspace_id = 1; string goal = 2; google.protobuf.Any initial_context = 3;
+  string actor_id = 4; string idempotency_key = 5;
+}
+message StartRunResponse { Run run = 1; }
+message CancelRunRequest { string workspace_id = 1; string run_id = 2; string reason = 3; }
+message CancelRunResponse { Run run = 1; }
+message ApproveStepRequest { string workspace_id = 1; string run_id = 2; string step_id = 3; string approval_token = 4; }
+message ApproveStepResponse { Run run = 1; }
+message ResumeRunRequest { string workspace_id = 1; string run_id = 2; }
+message ResumeRunResponse { Run run = 1; }
+message GetRunRequest { string workspace_id = 1; string run_id = 2; }
+message GetRunResponse { Run run = 1; }
+message ListRunsRequest { string workspace_id = 1; repeated RunStatus statuses = 2; pos.common.v1.PageRequest page = 3; }
+message ListRunsResponse { repeated Run runs = 1; pos.common.v1.PageResponse page = 2; }
+message CreatePlanRequest {
+  string workspace_id = 1; string goal = 2; repeated string available_actor_ids = 3;
+  repeated string capability_ids = 4; repeated string relevant_artifact_ids = 5; string policy_summary = 6;
+}
+message CreatePlanResponse { Plan plan = 1; }
+message ReplanRequest { Run current_run = 1; string blocked_step_id = 2; string failure_code = 3; repeated string available_capability_ids = 4; }
+message ReplanResponse { PlanPatch patch = 1; }
+
+service WorkflowCommandService {
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  rpc ApproveStep(ApproveStepRequest) returns (ApproveStepResponse);
+  rpc ResumeRun(ResumeRunRequest) returns (ResumeRunResponse);
+}
+service WorkflowQueryService {
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+}
+service PlannerService {
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse);
+  rpc Replan(ReplanRequest) returns (ReplanResponse);
+}
+

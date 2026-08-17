@@ -1,0 +1,39 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: true
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.72.0'
+      - name: Install protobuf generators
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.18.1
+      - run: buf lint
+      - name: Check protobuf compatibility
+        if: github.event_name == 'pull_request'
+        run: buf breaking --against '.git#branch=origin/main'
+      - run: buf generate
+      - name: Verify generated bindings are current
+        run: git diff --exit-code -- gen/go
+      - run: go test ./...
+      - run: go test -race ./...
+      - run: go vet ./...
+      - name: Start integration dependencies
+        run: docker compose -f deploy/compose/docker-compose.yml up -d postgres nats
+      - name: Integration tests
+        env:
+          POS_TEST_DATABASE_URL: postgres://pos:pos@localhost:5432/pos?sslmode=disable
+          POS_TEST_NATS_URL: nats://localhost:4222
+        run: go test -tags=integration ./test/integration -v

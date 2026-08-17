@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package pos.memory.v1;
+
+import "google/protobuf/timestamp.proto";
+
+enum MemoryKind {
+  MEMORY_KIND_UNSPECIFIED = 0;
+  MEMORY_KIND_CORE_PROFILE = 1;
+  MEMORY_KIND_SEMANTIC = 2;
+  MEMORY_KIND_EPISODIC = 3;
+  MEMORY_KIND_PROCEDURAL = 4;
+}
+message Provenance { string source_type = 1; string source_id = 2; }
+message MemoryRecord {
+  string id = 1; string workspace_id = 2; MemoryKind kind = 3; string subject = 4; string content = 5;
+  float confidence = 6; google.protobuf.Timestamp valid_from = 7; google.protobuf.Timestamp valid_until = 8;
+  google.protobuf.Timestamp last_confirmed_at = 9; repeated Provenance provenance = 10;
+  string embedding_model = 11; uint32 embedding_version = 12; map<string, string> attributes = 13;
+  google.protobuf.Timestamp created_at = 14; google.protobuf.Timestamp updated_at = 15;
+}
+message SearchMemoryRequest { string workspace_id = 1; string query = 2; repeated MemoryKind kinds = 3; uint32 limit = 4; google.protobuf.Timestamp relevant_at = 5; }
+message SearchMemoryResponse { repeated MemoryRecord records = 1; }
+message GetCoreProfileRequest { string workspace_id = 1; }
+message GetCoreProfileResponse { repeated MemoryRecord records = 1; }
+message ConsolidateRequest { string workspace_id = 1; repeated string source_event_ids = 2; }
+message ConsolidateResponse { repeated string memory_ids = 1; }
+message ForgetRequest { string workspace_id = 1; repeated string memory_ids = 2; }
+message ForgetResponse { uint32 forgotten = 1; }
+message RebuildRequest { string workspace_id = 1; }
+message RebuildResponse { string job_id = 1; }
+service MemoryCommandService {
+  rpc Consolidate(ConsolidateRequest) returns (ConsolidateResponse);
+  rpc Forget(ForgetRequest) returns (ForgetResponse);
+  rpc Rebuild(RebuildRequest) returns (RebuildResponse);
+}
+service MemoryQueryService {
+  rpc GetCoreProfile(GetCoreProfileRequest) returns (GetCoreProfileResponse);
+  rpc SearchMemory(SearchMemoryRequest) returns (SearchMemoryResponse);
+}

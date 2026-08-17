@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package pos.item.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "pos/common/v1/common.proto";
+
+enum ItemStatus {
+  ITEM_STATUS_UNSPECIFIED = 0;
+  ITEM_STATUS_ACTIVE = 1;
+  ITEM_STATUS_COMPLETED = 2;
+  ITEM_STATUS_ARCHIVED = 3;
+  ITEM_STATUS_DELETED = 4;
+}
+
+message Item {
+  string id = 1;
+  string workspace_id = 2;
+  string kind = 3;
+  uint64 version = 4;
+  string title = 5;
+  ItemStatus status = 6;
+  google.protobuf.Any body = 7;
+  repeated string tag_ids = 8;
+  google.protobuf.Timestamp effective_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message JournalEntryBody { string text = 1; }
+message TaskBody {
+  string description = 1;
+  google.protobuf.Timestamp due_at = 2;
+  string project_id = 3;
+}
+
+message CreateItemRequest {
+  Item item = 1;
+  string idempotency_key = 2;
+}
+message CreateItemResponse { Item item = 1; }
+message UpdateItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  uint64 expected_version = 3;
+  Item replacement = 4;
+  string idempotency_key = 5;
+}
+message UpdateItemResponse { Item item = 1; }
+message ArchiveItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  uint64 expected_version = 3;
+  string idempotency_key = 4;
+}
+message ArchiveItemResponse { Item item = 1; }
+message DeleteItemRequest {
+  string workspace_id = 1;
+  string item_id = 2;
+  uint64 expected_version = 3;
+  string idempotency_key = 4;
+}
+message DeleteItemResponse { Item item = 1; }
+message GetItemRequest { string workspace_id = 1; string item_id = 2; }
+message GetItemResponse { Item item = 1; }
+message ListItemsRequest {
+  string workspace_id = 1;
+  string kind = 2;
+  ItemStatus status = 3;
+  pos.common.v1.PageRequest page = 4;
+}
+message ListItemsResponse { repeated Item items = 1; pos.common.v1.PageResponse page = 2; }
+message SearchItemsRequest { string workspace_id = 1; string query = 2; uint32 limit = 3; }
+message SearchItemsResponse { repeated Item items = 1; }
+message GetTimelineRequest { string workspace_id = 1; pos.common.v1.PageRequest page = 2; }
+message GetTimelineResponse { repeated Item items = 1; pos.common.v1.PageResponse page = 2; }
+
+service ItemCommandService {
+  rpc CreateItem(CreateItemRequest) returns (CreateItemResponse);
+  rpc UpdateItem(UpdateItemRequest) returns (UpdateItemResponse);
+  rpc ArchiveItem(ArchiveItemRequest) returns (ArchiveItemResponse);
+  rpc DeleteItem(DeleteItemRequest) returns (DeleteItemResponse);
+}
+service ItemQueryService {
+  rpc GetItem(GetItemRequest) returns (GetItemResponse);
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse);
+  rpc SearchItems(SearchItemsRequest) returns (SearchItemsResponse);
+  rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
+}
+

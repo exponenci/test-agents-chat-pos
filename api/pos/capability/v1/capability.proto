@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package pos.capability.v1;
+
+enum CapabilityStatus {
+  CAPABILITY_STATUS_UNSPECIFIED = 0;
+  CAPABILITY_STATUS_AVAILABLE = 1;
+  CAPABILITY_STATUS_DEGRADED = 2;
+  CAPABILITY_STATUS_DISABLED = 3;
+}
+enum PolicyEffect {
+  POLICY_EFFECT_UNSPECIFIED = 0;
+  POLICY_EFFECT_ALLOW = 1;
+  POLICY_EFFECT_DENY = 2;
+  POLICY_EFFECT_REQUIRE_APPROVAL = 3;
+}
+message MCPBinding { string server_id = 1; repeated string tool_names = 2; repeated string resource_uri_patterns = 3; }
+message Capability {
+  string id = 1; string version = 2; string name = 3; CapabilityStatus status = 4;
+  MCPBinding mcp = 5; repeated string required_permissions = 6; uint32 risk_level = 7;
+  string schema_digest = 8; string source = 9; map<string, string> metadata = 10;
+}
+message PolicyRule {
+  string id = 1; string actor_pattern = 2; string capability_pattern = 3; string action_pattern = 4;
+  PolicyEffect effect = 5; uint32 max_risk_level = 6; map<string, string> constraints = 7;
+}
+

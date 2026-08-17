@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package pos.common.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+message AggregateRef {
+  string type = 1;
+  string id = 2;
+}
+
+message ActorRef {
+  string type = 1;
+  string id = 2;
+}
+
+message PageRequest {
+  uint32 page_size = 1;
+  string page_token = 2;
+}
+
+message PageResponse {
+  string next_page_token = 1;
+}
+
+message TypedValue {
+  string registered_type = 1;
+  google.protobuf.Any value = 2;
+}
+
+message HealthCheck {
+  string name = 1;
+  bool healthy = 2;
+  string detail = 3;
+  google.protobuf.Timestamp checked_at = 4;
+}
+
