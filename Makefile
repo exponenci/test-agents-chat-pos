@@ -1,4 +1,4 @@
-.PHONY: tools generate lint build test vet demo bootstrap telegram-webhooks compose-up compose-down compose-logs smoke migrate integration
+.PHONY: tools generate lint build test vet demo bootstrap telegram-webhooks compose-up compose-down compose-logs compose-local-telegram-up compose-local-telegram-down compose-local-telegram-logs compose-cloud-up compose-cloud-down compose-cloud-logs smoke migrate integration
 
 # Install the exact Protobuf generators used by CI. Buf is installed separately.
 tools:
@@ -50,6 +50,32 @@ compose-down:
 
 compose-logs:
 	docker-compose -f deploy/compose/docker-compose.yml logs -f core gateway worker runtime integrations
+
+# Run the complete stack on a laptop using real Telegram bots via long polling.
+# It disables webhooks and needs bot tokens plus POS_ALLOWED_PROVIDER_USER_IDS.
+compose-local-telegram-up:
+	docker compose --env-file .env -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local-telegram.yml pull postgres nats minio
+	DOCKER_BUILDKIT=1 docker build -t agents-chat-pos:local .
+	docker compose --env-file .env -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local-telegram.yml up -d --no-build --pull never
+
+compose-local-telegram-down:
+	docker compose --env-file .env -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local-telegram.yml down
+
+compose-local-telegram-logs:
+	docker compose --env-file .env -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local-telegram.yml logs -f core gateway worker runtime integrations
+
+# Run on a cloud VM from the repository root. It requires the ignored .env
+# file to contain the cloud-required credentials and admission allowlist.
+compose-cloud-up:
+	docker compose --env-file .env -f deploy/compose/docker-compose.cloud.yml pull postgres nats minio
+	DOCKER_BUILDKIT=1 docker build -t agents-chat-pos:cloud .
+	docker compose --env-file .env -f deploy/compose/docker-compose.cloud.yml up -d --no-build --pull never
+
+compose-cloud-down:
+	docker compose --env-file .env -f deploy/compose/docker-compose.cloud.yml down
+
+compose-cloud-logs:
+	docker compose --env-file .env -f deploy/compose/docker-compose.cloud.yml logs -f core gateway worker runtime integrations
 
 smoke:
 	./scripts/smoke-dev.sh

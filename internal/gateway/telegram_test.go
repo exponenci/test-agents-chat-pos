@@ -2,8 +2,12 @@ package gateway
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -61,3 +65,36 @@ func TestTelegramWebhook_PreservesGroupTopic(t *testing.T) {
 		t.Fatalf("identity=%#v", identity)
 	}
 }
+
+func TestInboundFromTelegramUpdate_MapsPrivateMessage(t *testing.T) {
+	update := TelegramUpdate{UpdateID: 7, Message: &TelegramMessage{MessageID: 19, Text: "hello", From: TelegramUser{ID: 3}, Chat: TelegramChat{ID: 4, Type: "private"}}}
+	message, ok := InboundFromTelegramUpdate(update, "chief")
+	if !ok || message.ExternalMessageID != "19" || message.Identity.ProviderAccountID != "chief" || message.Identity.ConversationMode != "private" {
+		t.Fatalf("message = %#v, ok = %t", message, ok)
+	}
+}
+
+func TestTelegramGroupFilter_AcceptsOnlyMentionOrReply(t *testing.T) {
+	filter := TelegramGroupFilter{Mode: "mentioned", Username: "Chief_Bot", BotUserID: 11}
+	plain := TelegramUpdate{Message: &TelegramMessage{Text: "hello everyone", Chat: TelegramChat{Type: "group"}}}
+	mentioned := TelegramUpdate{Message: &TelegramMessage{Text: "please help @chief_bot", Chat: TelegramChat{Type: "group"}}}
+	reply := TelegramUpdate{Message: &TelegramMessage{Text: "continue", Chat: TelegramChat{Type: "group"}, ReplyTo: &TelegramMessage{From: TelegramUser{ID: 11}}}}
+	if filter.Accept(plain) || !filter.Accept(mentioned) || !filter.Accept(reply) {
+		t.Fatal("unexpected Telegram group filtering")
+	}
+}
+
+func TestTelegramGetMe_RedactsTokenFromTransportErrors(t *testing.T) {
+	const token = "secret-bot-token"
+	client := &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		return nil, &url.Error{Op: "Post", URL: "https://api.telegram.org/bot" + token + "/getMe", Err: errors.New("offline")}
+	})}
+	_, err := TelegramGetMe(context.Background(), token, client)
+	if err == nil || strings.Contains(err.Error(), token) {
+		t.Fatalf("error leaks token: %v", err)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }

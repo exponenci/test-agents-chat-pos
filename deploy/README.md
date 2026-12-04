@@ -25,4 +25,8 @@ The Compose stack sets `POS_DEV_GATEWAY_ENABLED=true`, so token-free requests ca
 
 The stack uses development credentials, single replicas, plaintext published ports, and named local volumes. It is not a production manifest. Production needs external secret injection, TLS, restricted networks, PostgreSQL backup/restore, versioned object storage, and replicated JetStream. See `yandex-cloud/` for the webhook edge template.
 
+For real Telegram use from a laptop without a public endpoint, use `make compose-local-telegram-up`. It overlays `compose/docker-compose.local-telegram.yml`, disables the token-free dev transport, deletes existing Telegram webhooks, and uses long polling while the laptop runs. See `../docs/telegram.md` for the transition back to cloud webhooks.
+
+`compose/docker-compose.cloud.yml` is the one-VM Yandex Cloud alpha topology. It reads the ignored root `.env` through `docker compose --env-file .env`, requires cloud secrets and the Telegram user allowlist, disables `/dev/*`, and publishes only Gateway port `8081` for a VPC-connected API Gateway. `make compose-cloud-up` pulls the public infrastructure images, builds its shared application image locally with Docker BuildKit, then starts services without trying to pull that private image from a registry or requiring the optional Compose Buildx plugin.
+
 The three current up migrations run automatically only for a new PostgreSQL volume. Do not delete a volume merely to apply a schema change; execute the new ordered migration against the existing database instead.

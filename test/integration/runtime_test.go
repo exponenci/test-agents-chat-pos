@@ -139,6 +139,37 @@ func TestPostgresConversationAndPersonas_PersistIdentity(t *testing.T) {
 	}
 }
 
+func TestPostgresGatewayDelivery_NilArtifactsPersistAsEmptyArray(t *testing.T) {
+	ctx := context.Background()
+	pool := testDatabase(t, ctx)
+	state := gateway.NewPostgresState(pool)
+	identity := gateway.Identity{
+		Provider:          "dev",
+		ProviderAccountID: "routine",
+		ExternalUserID:    "integration-user",
+		ExternalChatID:    "integration-chat",
+		ConversationMode:  "private",
+	}
+	key := "integration-gateway-" + id.New()
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM gateway_deliveries WHERE provider=$1 AND provider_account_id=$2 AND idempotency_key=$3`, identity.Provider, identity.ProviderAccountID, key)
+	})
+
+	if _, duplicate, err := state.BeginOutbound(ctx, identity, "routine complete", nil, key); err != nil {
+		t.Fatal(err)
+	} else if duplicate {
+		t.Fatal("new delivery reported as duplicate")
+	}
+
+	var artifactCount int
+	if err := pool.QueryRow(ctx, `SELECT cardinality(artifact_ids) FROM gateway_deliveries WHERE provider=$1 AND provider_account_id=$2 AND idempotency_key=$3`, identity.Provider, identity.ProviderAccountID, key).Scan(&artifactCount); err != nil {
+		t.Fatal(err)
+	}
+	if artifactCount != 0 {
+		t.Fatalf("artifact count=%d, want 0", artifactCount)
+	}
+}
+
 func testDatabase(t *testing.T, ctx context.Context) *pgxpool.Pool {
 	t.Helper()
 	databaseURL := os.Getenv("POS_TEST_DATABASE_URL")

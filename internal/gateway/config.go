@@ -26,6 +26,13 @@ type TelegramBotConfig struct {
 // TELEGRAM_BOT_<ID>_* namespace. Hyphens in an ID become underscores in names.
 // The former singular variables remain supported as a development fallback.
 func LoadTelegramBots(lookup func(string) string) ([]TelegramBotConfig, error) {
+	return LoadTelegramBotsForIngress(lookup, true)
+}
+
+// LoadTelegramBotsForIngress loads bot routes for either public webhooks or
+// local polling. Polling authenticates directly with Telegram and therefore
+// has no use for webhook secrets.
+func LoadTelegramBotsForIngress(lookup func(string) string, requireWebhookSecret bool) ([]TelegramBotConfig, error) {
 	if lookup == nil {
 		return nil, errors.New("environment lookup is required")
 	}
@@ -63,8 +70,12 @@ func LoadTelegramBots(lookup func(string) string) ([]TelegramBotConfig, error) {
 			Token:         lookup(secretPrefix + "_TOKEN"),
 			WebhookSecret: lookup(secretPrefix + "_WEBHOOK_SECRET"),
 		}
-		if bot.ActorID == "" || bot.Token == "" || bot.WebhookSecret == "" {
-			return nil, fmt.Errorf("Telegram bot %q requires actor ID, token and webhook secret", botID)
+		if bot.ActorID == "" || bot.Token == "" || (requireWebhookSecret && bot.WebhookSecret == "") {
+			requirements := "actor ID and token"
+			if requireWebhookSecret {
+				requirements += ", and webhook secret"
+			}
+			return nil, fmt.Errorf("Telegram bot %q requires %s", botID, requirements)
 		}
 		bots = append(bots, bot)
 	}

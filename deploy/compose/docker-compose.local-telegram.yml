@@ -1,0 +1,23 @@
+# Local Telegram presentation/use mode. Combine with docker-compose.yml via
+# `make compose-local-telegram-up`. It uses long polling; no public HTTPS
+# endpoint, Yandex API Gateway, or Telegram webhook is needed.
+services:
+  gateway:
+    environment:
+      POS_DEV_GATEWAY_ENABLED: "false"
+      POS_TELEGRAM_INGRESS_MODE: polling
+      POS_TELEGRAM_POLLING_DELETE_WEBHOOK: "true"
+      POS_TELEGRAM_POLL_TIMEOUT_SECONDS: "30"
+      POS_TELEGRAM_VERIFY_ON_START: "true"
+      POS_TELEGRAM_GROUP_ROUTING: "${POS_TELEGRAM_GROUP_ROUTING:-mentioned}"
+      POS_REQUIRE_PROVIDER_ALLOWLIST: "true"
+      POS_ALLOWED_PROVIDER_USER_IDS: "${POS_ALLOWED_PROVIDER_USER_IDS:?POS_ALLOWED_PROVIDER_USER_IDS is required}"
+      # Go's default HTTP transport honors these standard proxy variables.
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,postgres,nats,minio,core,gateway,worker,runtime,integrations}"
+      TELEGRAM_BOT_CHIEF_TOKEN: "${TELEGRAM_BOT_CHIEF_TOKEN:?TELEGRAM_BOT_CHIEF_TOKEN is required}"
+      TELEGRAM_BOT_FINANCE_TOKEN: "${TELEGRAM_BOT_FINANCE_TOKEN:?TELEGRAM_BOT_FINANCE_TOKEN is required}"
+      TELEGRAM_BOT_ROUTINE_TOKEN: "${TELEGRAM_BOT_ROUTINE_TOKEN:?TELEGRAM_BOT_ROUTINE_TOKEN is required}"
+      TELEGRAM_BOT_THERAPIST_TOKEN: "${TELEGRAM_BOT_THERAPIST_TOKEN:?TELEGRAM_BOT_THERAPIST_TOKEN is required}"
+      TELEGRAM_BOT_DEVELOPER_TOKEN: "${TELEGRAM_BOT_DEVELOPER_TOKEN:?TELEGRAM_BOT_DEVELOPER_TOKEN is required}"

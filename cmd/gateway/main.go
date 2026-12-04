@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -78,8 +79,16 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	var bots []gateway.TelegramBotConfig
+	ingressMode := env("POS_TELEGRAM_INGRESS_MODE", "webhook")
+	groupRouting := env("POS_TELEGRAM_GROUP_ROUTING", "mentioned")
 	if os.Getenv("POS_DEV_GATEWAY_ENABLED") != "true" {
-		loadedBots, loadErr := gateway.LoadTelegramBots(os.Getenv)
+		if ingressMode != "webhook" && ingressMode != "polling" {
+			log.Fatalf("POS_TELEGRAM_INGRESS_MODE must be webhook or polling, got %q", ingressMode)
+		}
+		if groupRouting != "mentioned" && groupRouting != "all" {
+			log.Fatalf("POS_TELEGRAM_GROUP_ROUTING must be mentioned or all, got %q", groupRouting)
+		}
+		loadedBots, loadErr := gateway.LoadTelegramBotsForIngress(os.Getenv, ingressMode == "webhook")
 		if loadErr != nil {
 			log.Fatal(loadErr)
 		}
@@ -88,17 +97,35 @@ func main() {
 	botHealth := make([]map[string]any, 0, len(bots))
 	for _, bot := range bots {
 		transport := gateway.TelegramTransport{Token: bot.Token, HTTPClient: http.DefaultClient}
-		if os.Getenv("POS_TELEGRAM_VERIFY_ON_START") == "true" {
-			if _, verifyErr := gateway.TelegramGetMe(ctx, bot.Token, &http.Client{Timeout: 10 * time.Second}); verifyErr != nil {
-				log.Fatalf("telegram bot %s verification: %v", bot.ID, verifyErr)
+		var botInfo gateway.TelegramBotInfo
+		if os.Getenv("POS_TELEGRAM_VERIFY_ON_START") == "true" || groupRouting == "mentioned" {
+			var verifyErr error
+			botInfo, verifyErr = gateway.TelegramGetMe(ctx, bot.Token, &http.Client{Timeout: 10 * time.Second})
+			if verifyErr != nil {
+				// Transport errors can include the request URL, whose path contains the
+				// bot token. Do not log provider errors verbatim.
+				log.Fatalf("telegram bot %s verification failed; check network connectivity and bot credentials", bot.ID)
 			}
 		}
 		if err := service.RegisterRoute("telegram", bot.ID, bot.ActorID, transport); err != nil {
 			log.Fatal(err)
 		}
-		mux.Handle("/telegram/webhook/"+bot.ID, gateway.TelegramWebhook{Service: service, ProviderAccountID: bot.ID, Secret: bot.WebhookSecret, Limiter: gateway.NewTokenBucketLimiter(1, 5)})
+		limiter := gateway.NewTokenBucketLimiter(1, 5)
+		groupFilter := gateway.TelegramGroupFilter{Mode: groupRouting, Username: botInfo.Username, BotUserID: botInfo.ID}
+		switch ingressMode {
+		case "webhook":
+			mux.Handle("/telegram/webhook/"+bot.ID, gateway.TelegramWebhook{Service: service, ProviderAccountID: bot.ID, Secret: bot.WebhookSecret, Limiter: limiter, GroupFilter: groupFilter})
+		case "polling":
+			if env("POS_TELEGRAM_POLLING_DELETE_WEBHOOK", "true") == "true" {
+				if err := gateway.TelegramDeleteWebhook(ctx, bot.Token, &http.Client{Timeout: 10 * time.Second}); err != nil {
+					log.Fatalf("telegram bot %s could not switch to polling; check network connectivity and bot credentials", bot.ID)
+				}
+			}
+			poller := gateway.TelegramPoller{Service: service, ProviderAccountID: bot.ID, Token: bot.Token, Limiter: limiter, GroupFilter: groupFilter, HTTPClient: http.DefaultClient, TimeoutSeconds: telegramPollTimeout()}
+			go runTelegramPoller(ctx, bot.ID, poller)
+		}
 		botHealth = append(botHealth, map[string]any{"id": bot.ID, "actor_id": bot.ActorID, "display_name": bot.DisplayName})
-		log.Printf("component=gateway telegram_bot=%s actor=%s webhook=/telegram/webhook/%s", bot.ID, bot.ActorID, bot.ID)
+		log.Printf("component=gateway telegram_bot=%s actor=%s ingress=%s", bot.ID, bot.ActorID, ingressMode)
 	}
 	if os.Getenv("POS_DEV_GATEWAY_ENABLED") == "true" {
 		devTransport := gateway.NewDevTransport()
@@ -152,6 +179,33 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
+func telegramPollTimeout() int {
+	value := env("POS_TELEGRAM_POLL_TIMEOUT_SECONDS", "30")
+	var seconds int
+	if _, err := fmt.Sscanf(value, "%d", &seconds); err != nil || seconds < 1 || seconds > 50 {
+		log.Fatalf("POS_TELEGRAM_POLL_TIMEOUT_SECONDS must be between 1 and 50, got %q", value)
+	}
+	return seconds
+}
+
+func runTelegramPoller(ctx context.Context, botID string, poller gateway.TelegramPoller) {
+	for {
+		if err := poller.Run(ctx); err != nil {
+			// Never include provider errors: URL-bearing errors may contain the
+			// bot token. A reconnect replays safely through durable idempotency.
+			log.Printf("telegram bot %s polling failed; retrying", botID)
+		} else {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
 func env(name, fallback string) string {
 	if value := os.Getenv(name); value != "" {
 		return value

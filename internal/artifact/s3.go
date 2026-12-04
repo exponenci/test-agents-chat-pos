@@ -113,11 +113,22 @@ func (s *S3Store) Get(workspaceID, artifactID string) (Artifact, []byte, error) 
 	return record, content, nil
 }
 func (s *S3Store) getMetadata(ctx context.Context, workspaceID, artifactID, hash string) (Artifact, error) {
+	if workspaceID == "" || (artifactID == "" && hash == "") {
+		return Artifact{}, errors.New("workspace and artifact ID or hash are required")
+	}
 	record := Artifact{WorkspaceID: workspaceID}
-	query := `SELECT id::text,COALESCE(run_id::text,''),COALESCE(step_id::text,''),kind,media_type,storage_uri,sha256,size_bytes,created_by_actor_id,metadata,created_at FROM artifacts WHERE workspace_id=$1 AND (($2<>'' AND id=$2) OR ($3<>'' AND sha256=$3))`
-	err := s.pool.QueryRow(ctx, query, workspaceID, artifactID, hash).Scan(&record.ID, &record.RunID, &record.StepID, &record.Kind, &record.MediaType, &record.StorageURI, &record.SHA256, &record.SizeBytes, &record.CreatedByActorID, &record.Metadata, &record.CreatedAt)
+	query, lookup := artifactMetadataQuery(artifactID, hash)
+	err := s.pool.QueryRow(ctx, query, workspaceID, lookup).Scan(&record.ID, &record.RunID, &record.StepID, &record.Kind, &record.MediaType, &record.StorageURI, &record.SHA256, &record.SizeBytes, &record.CreatedByActorID, &record.Metadata, &record.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Artifact{}, errors.New("artifact not found")
 	}
 	return record, err
+}
+
+func artifactMetadataQuery(artifactID, hash string) (string, string) {
+	const selectMetadata = `SELECT id::text,COALESCE(run_id::text,''),COALESCE(step_id::text,''),kind,media_type,storage_uri,sha256,size_bytes,created_by_actor_id,metadata,created_at FROM artifacts WHERE workspace_id=$1::uuid AND `
+	if artifactID != "" {
+		return selectMetadata + `id=$2::uuid`, artifactID
+	}
+	return selectMetadata + `sha256=$2`, hash
 }

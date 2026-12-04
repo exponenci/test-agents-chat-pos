@@ -29,3 +29,18 @@ func TestLoadTelegramBots_RequiresCompleteRoute(t *testing.T) {
 		t.Fatal("incomplete bot configuration was accepted")
 	}
 }
+
+func TestLoadTelegramBotsForIngress_PollingDoesNotRequireWebhookSecret(t *testing.T) {
+	environment := map[string]string{
+		"POS_TELEGRAM_BOT_IDS":              "finance",
+		"POS_TELEGRAM_BOT_FINANCE_ACTOR_ID": "finance-advisor",
+		"TELEGRAM_BOT_FINANCE_TOKEN":        "finance-token",
+	}
+	bots, err := LoadTelegramBotsForIngress(func(name string) string { return environment[name] }, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bots) != 1 || bots[0].WebhookSecret != "" {
+		t.Fatalf("bots = %#v", bots)
+	}
+}

@@ -14,8 +14,10 @@ paths:
             type: string
       x-yc-apigateway-integration:
         type: http
-        # Replace only this origin. Keep /telegram/{path} intact.
-        url: https://REPLACE_WITH_PUBLIC_OR_PRIVATE_GATEWAY_ORIGIN/telegram/{path}
+        # Set this to the VM's internal VPC IPv4 address. The API Gateway must
+        # be attached to the same VPC and the VM security group must allow TCP
+        # 8081 from it. Keep /telegram/{path} intact.
+        url: http://REPLACE_WITH_VM_INTERNAL_IP:8081/telegram/{path}
         method: POST
         headers:
           '*': '*'

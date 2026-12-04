@@ -31,6 +31,8 @@ make compose-up
 make smoke
 ```
 
+Each `make smoke` invocation uses a unique inbound message and chat ID, waits for the matching successful routine checklist, and fails immediately on a matching Run failure. Set `POS_SMOKE_MESSAGE_ID` only when intentionally reproducing an idempotency or deduplication scenario.
+
 Compose exposes PostgreSQL on `5432`, NATS on `4222` (monitoring on `8222`), MinIO on `9000` (console on `9001`), application health ports `8080`–`8083`, and reference integrations on `8085`. The initial SQL migrations run only when the PostgreSQL volume is first created; bootstrap then creates the Moscow-timezone workspace and five persona bindings.
 
 To apply the initial schema to another fresh database:

@@ -60,6 +60,10 @@ Keep these commands working:
 - `make demo` — execute the in-memory morning-routine scenario.
 - `make bootstrap` — create/update the configured workspace and persona actor bindings.
 - `make compose-up` / `make compose-down` — build and manage the complete local stack.
+- `make compose-local-telegram-up` / `make compose-local-telegram-down` — run real Telegram bots locally through long polling, with no public webhook edge.
+- `make compose-local-telegram-logs` — follow logs for the local real-Telegram stack.
+- `make compose-cloud-up` / `make compose-cloud-down` — build and manage the VM-ready cloud stack using `.env` secrets; only the Telegram Gateway port is exposed.
+- `make compose-cloud-logs` — follow logs for the VM-ready cloud stack.
 - `make smoke` — send a routine request through the dev multi-bot Gateway and wait for its outbound result.
 - `make migrate` — apply all ordered schemas to `POS_DATABASE_URL`; intended for a fresh database.
 - `make telegram-webhooks` — verify and register all configured Telegram bot webhooks.

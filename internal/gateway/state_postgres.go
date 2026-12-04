@@ -83,7 +83,7 @@ func (s *PostgresState) BeginOutbound(ctx context.Context, identity Identity, bo
 		return "", false, errors.New("invalid outbound delivery")
 	}
 	_, err := s.pool.Exec(ctx, `INSERT INTO gateway_deliveries(provider,provider_account_id,external_user_id,external_chat_id,external_thread_id,conversation_mode,idempotency_key,body,artifact_ids,status)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending') ON CONFLICT(provider,provider_account_id,idempotency_key) DO NOTHING`, identity.Provider, identity.ProviderAccountID, identity.ExternalUserID, identity.ExternalChatID, identity.ExternalThreadID, identity.ConversationMode, key, body, artifactIDs)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::text[],'{}'::text[]),'pending') ON CONFLICT(provider,provider_account_id,idempotency_key) DO NOTHING`, identity.Provider, identity.ProviderAccountID, identity.ExternalUserID, identity.ExternalChatID, identity.ExternalThreadID, identity.ConversationMode, key, body, artifactIDs)
 	if err != nil {
 		return "", false, err
 	}

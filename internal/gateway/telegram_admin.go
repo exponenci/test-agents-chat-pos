@@ -52,6 +52,44 @@ func TelegramSetWebhook(ctx context.Context, token, webhookURL, secret string, c
 	return nil
 }
 
+// TelegramDeleteWebhook switches a bot from public webhooks to local polling.
+// Pending updates are deliberately kept; durable inbox idempotency makes their
+// replay safe after a local process restart.
+func TelegramDeleteWebhook(ctx context.Context, token string, client *http.Client) error {
+	var response struct {
+		OK          bool   `json:"ok"`
+		Description string `json:"description"`
+	}
+	if err := telegramAPI(ctx, token, "deleteWebhook", map[string]any{"drop_pending_updates": false}, client, &response); err != nil {
+		return err
+	}
+	if !response.OK {
+		return errors.New(response.Description)
+	}
+	return nil
+}
+
+// TelegramGetUpdates retrieves pending updates for the local polling mode.
+// Telegram acknowledges all earlier updates once the caller supplies offset.
+func TelegramGetUpdates(ctx context.Context, token string, offset int64, timeoutSeconds int, client *http.Client) ([]TelegramUpdate, error) {
+	if timeoutSeconds < 1 || timeoutSeconds > 50 {
+		return nil, errors.New("Telegram poll timeout must be between 1 and 50 seconds")
+	}
+	var response struct {
+		OK          bool             `json:"ok"`
+		Result      []TelegramUpdate `json:"result"`
+		Description string           `json:"description"`
+	}
+	payload := map[string]any{"offset": offset, "timeout": timeoutSeconds, "allowed_updates": []string{"message"}}
+	if err := telegramAPI(ctx, token, "getUpdates", payload, client, &response); err != nil {
+		return nil, err
+	}
+	if !response.OK {
+		return nil, errors.New(response.Description)
+	}
+	return response.Result, nil
+}
+
 func telegramAPI(ctx context.Context, token, method string, payload any, client *http.Client, target any) error {
 	if token == "" {
 		return errors.New("Telegram token is not configured")
@@ -70,7 +108,8 @@ func telegramAPI(ctx context.Context, token, method string, payload any, client 
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(request)
 	if err != nil {
-		return err
+		// url.Error can contain the request URL, including the bot token.
+		return errors.New("Telegram API request failed")
 	}
 	defer response.Body.Close()
 	if err := json.NewDecoder(response.Body).Decode(target); err != nil {
